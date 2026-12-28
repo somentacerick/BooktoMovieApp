@@ -1,1 +1,38 @@
-# BooktoMovieApp
+# Book to Movie App
+
+An app for finding, rating and discussing movies and TV series based on books.
+
+| Folder | What's in it |
+| --- | --- |
+| `packages/catalog-import` | Builds the catalog of books, movies, shows and the links between them |
+| `supabase/migrations` | The database tables |
+| `apps/` | The website and phone app (Expo), coming next |
+
+## Building the catalog
+
+You need Node 22.18 or newer.
+
+1. Run `npm install`.
+2. Copy `.env.example` to `.env` and fill in `TMDB_TOKEN`.
+3. Run `npm run import -- build`. The first run takes about an hour, most of it waiting on Open Library's limit of one request a second. If it stops, run it again and it carries on. Later runs only fetch what's new or old.
+
+The result is `packages/catalog-import/data/catalog.json`.
+
+To put it in a database, run the files in `supabase/migrations` on it, set `DATABASE_URL` in `.env`, and run `npm run import -- load`. Loading again updates the same rows. It never deletes anything, and it keeps links you hid and statuses you set by hand.
+
+## How books and titles are matched
+
+1. **Wikidata** says which movies and shows are based on which books. Plays, manga, comics, older films and games are left out (`src/classify.ts`).
+2. **TMDB** tags titles as "based on novel or book" without saying which book. The import looks for a book with the same title by the author TMDB credits, first among the Wikidata books, then in **Open Library**.
+3. Everything else goes to `match_reviews`, for a person to pick the book.
+
+A title counts as released only once its release date has passed, whatever TMDB's status says.
+
+## Tests
+
+`npm test` and `npm run typecheck`. The database test only runs when `TEST_DATABASE_URL` points to an **empty throwaway** Postgres database, because it wipes it.
+
+## Data terms
+
+- **TMDB:** the free key is for non-commercial use. Ads or Premium need a commercial license first. The app must show the TMDB logo and "This product uses the TMDB API but is not endorsed or certified by TMDB."
+- **Downloaded data** stays in `packages/catalog-import/data`, which git ignores. Don't commit it: this repository may be public.
