@@ -10,6 +10,8 @@ export const color = {
   accent: '#2F5BD3',
   accentSoft: '#EEF2FC',
   accentInk: '#24459E',
+  star: '#C28A0F',
+  danger: '#B42318',
   adLine: '#B7791F',
   adFill: '#FFF4D6',
   adInk: '#6B430A',

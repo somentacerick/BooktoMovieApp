@@ -6,6 +6,7 @@ import { color, useLayout } from '@/theme';
 import { AdSlot, Badge, StatusBadge } from './controls';
 import { BookCover, Poster } from './cover';
 import { Icon } from './icon';
+import { RatingBox, ReviewSection, useReviews } from './reviews';
 import { Screen } from './shell';
 import { Empty, LoadFailed, Loading, PageTitle } from './states';
 import { ExternalLink, Heading, T } from './text';
@@ -33,6 +34,7 @@ function Details({ title }: { title: TitleDetails }) {
   const released = title.release_date && (title.status === 'released' ? year(title.release_date) : longDate(title.release_date));
   const cover = wide ? 176 : Math.min(150, Math.floor((main - 44) / 2));
   const others = title.books.slice(1);
+  const reviews = useReviews(title.id);
 
   return (
     <>
@@ -63,6 +65,7 @@ function Details({ title }: { title: TitleDetails }) {
               <T variant="strong">{[count(title.season_count, 'season'), title.episode_count && count(title.episode_count, 'episode')].filter(Boolean).join(' · ')}</T>
             </View>
           ) : null}
+          <RatingBox title={title} reviews={reviews} />
         </View>
       </View>
 
@@ -79,6 +82,8 @@ function Details({ title }: { title: TitleDetails }) {
           <Fact label="Genres" value={title.genres.join(', ')} />
         </View>
       </View>
+
+      <ReviewSection title={title} reviews={reviews} />
 
       {others.length > 0 && (
         <View role="region" aria-label="Also based on" style={{ gap: 12 }}>

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { APP_NAME } from '@/config';
+import { useSession } from '@/session';
 import { color, MAX_WIDTH, useLayout } from '@/theme';
 import { Icon } from './icon';
 import { SearchBox } from './search-box';
@@ -12,17 +13,24 @@ import { TmdbLogo } from './tmdb-logo';
 const TABS = [
   { href: '/', label: 'Home', icon: 'home' },
   { href: '/browse', label: 'Browse', icon: 'browse' },
+  { href: '/profile', label: 'Profile', icon: 'person' },
 ] as const;
 
 function useActiveTab() {
   const path = usePathname();
-  return path === '/' ? '/' : '/browse';
+  const { me } = useSession();
+  if (path === '/') return '/';
+  if (/^\/(browse|search|movie|show|book|review|report)(\/|$)/.test(path)) return '/browse';
+  if (path.startsWith('/user/') && path !== `/user/${me?.username}`) return '/browse';
+  return '/profile';
 }
 
 export function Header() {
   const { wide, gutter } = useLayout();
   const active = useActiveTab();
   const insets = useSafeAreaInsets();
+  const { user, me } = useSession();
+  const profile = active === '/profile';
   return (
     <View role="banner" style={[styles.header, { paddingTop: insets.top }]}>
       <View style={[styles.headerRow, { paddingHorizontal: gutter }]}>
@@ -30,13 +38,18 @@ export function Header() {
         {wide && (
           <>
             <View role="navigation" aria-label="Main" style={{ flexDirection: 'row', gap: 4 }}>
-              {TABS.map((tab) => (
+              {TABS.filter((tab) => tab.href !== '/profile').map((tab) => (
                 <Link key={tab.href} href={tab.href} aria-current={active === tab.href ? 'page' : undefined} style={{ paddingVertical: 12, paddingHorizontal: 10 }}>
                   <T variant="strong" style={{ color: active === tab.href ? color.accent : color.ink }}>{tab.label}</T>
                 </Link>
               ))}
             </View>
             <View style={{ flex: 1 }}><SearchBox staysOpen /></View>
+            {user !== undefined && (
+              <Link href={user ? '/profile' : '/sign-in'} aria-current={profile ? 'page' : undefined} style={{ paddingVertical: 12, paddingHorizontal: 10 }}>
+                <T variant="strong" style={{ color: profile ? color.accent : color.ink }}>{user ? (me?.username ?? 'Profile') : 'Sign in'}</T>
+              </Link>
+            )}
           </>
         )}
       </View>

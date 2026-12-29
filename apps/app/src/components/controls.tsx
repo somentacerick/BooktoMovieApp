@@ -1,5 +1,5 @@
 import { Link, type Href } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import type { MediaType, Status } from '@/api';
 import { STATUS_LABEL } from '@/format';
@@ -48,11 +48,42 @@ export function Badge({ children, quiet = true }: { children: ReactNode; quiet?:
   );
 }
 
-export function Button({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+const TONES = {
+  plain: { backgroundColor: color.paper, borderColor: color.line, text: color.ink },
+  primary: { backgroundColor: color.accent, borderColor: color.accent, text: color.paper },
+  danger: { backgroundColor: color.paper, borderColor: color.danger, text: color.danger },
+};
+
+export function Button({ label, onPress, disabled, tone = 'plain', style }: { label: string; onPress: () => void; disabled?: boolean; tone?: keyof typeof TONES; style?: ViewStyle }) {
+  const { text, ...colors } = TONES[tone];
   return (
-    <Pressable role="button" onPress={onPress} disabled={disabled} style={[styles.button, disabled && { opacity: 0.6 }]}>
-      <T variant="strong">{label}</T>
+    <Pressable role="button" onPress={onPress} disabled={disabled} style={[styles.button, colors, disabled && { opacity: 0.6 }, style]}>
+      <T variant="strong" style={{ color: text }}>{label}</T>
     </Pressable>
+  );
+}
+
+/** A button that only acts on the second press, for what can't be undone. */
+export function ConfirmButton({ label, question, confirm, onConfirm, disabled }: { label: string; question: string; confirm: string; onConfirm: () => void; disabled?: boolean }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) return <Button label={label} onPress={() => setAsking(true)} disabled={disabled} style={{ alignSelf: 'flex-start' }} />;
+  return (
+    <View role="alert" style={{ gap: 10, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: color.danger }}>
+      <T>{question}</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <Button label={confirm} tone="danger" onPress={onConfirm} disabled={disabled} />
+        <Button label="Cancel" onPress={() => setAsking(false)} disabled={disabled} />
+      </View>
+    </View>
+  );
+}
+
+export function ShowMore({ state, onPress }: { state: 'idle' | 'loading' | 'failed'; onPress: () => void }) {
+  return (
+    <View style={{ paddingTop: 20, gap: 10 }}>
+      {state === 'failed' && <T variant="small" role="alert" style={{ textAlign: 'center' }}>The next page didn’t load. Try again.</T>}
+      <Button label={state === 'loading' ? 'Loading…' : 'Show more'} onPress={onPress} disabled={state === 'loading'} />
+    </View>
   );
 }
 

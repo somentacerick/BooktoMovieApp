@@ -1,6 +1,4 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { test } from 'node:test';
 import pg from 'pg';
 import { buildCatalog } from '../src/build.ts';
@@ -8,6 +6,7 @@ import { connectPostgres } from '../src/database.ts';
 import { loadCatalog } from '../src/load.ts';
 import { pickBook } from '../src/openlibrary.ts';
 import type { OpenLibraryWork, TmdbTitle, WikidataSource } from '../src/types.ts';
+import { startOver } from './database.ts';
 
 const title = (tmdbId: number, name: string, extra: Partial<TmdbTitle> = {}): TmdbTitle => ({
   mediaType: 'movie', tmdbId, title: name, originalTitle: name, overview: null, date: '2020-01-01', tmdbStatus: 'Released',
@@ -75,9 +74,7 @@ test('loading twice changes nothing, and choices made by hand survive', { skip: 
   await db.connect();
   const target = await connectPostgres(url!);
   try {
-    await db.query('drop schema public cascade; create schema public');
-    const migrations = join(import.meta.dirname, '../../../supabase/migrations');
-    for (const file of readdirSync(migrations).sort()) await db.query(readFileSync(join(migrations, file), 'utf8'));
+    await startOver(db);
 
     const first = await loadCatalog(target, await build(titles));
     assert.deepEqual(first, { books: 2, titles: 5, newAdaptations: 3, statusChanges: 0, toReview: 2 });

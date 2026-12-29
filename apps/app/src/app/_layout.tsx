@@ -9,6 +9,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BottomTabs, Header } from '@/components/shell';
+import { SessionProvider } from '@/session';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -21,10 +22,12 @@ export default function RootLayout() {
   if (!ready) return null;
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
-      <Header />
-      <Stack screenOptions={{ headerShown: false }} />
-      <BottomTabs />
+      <SessionProvider>
+        <StatusBar style="dark" />
+        <Header />
+        <Stack screenOptions={{ headerShown: false }} />
+        <BottomTabs />
+      </SessionProvider>
     </SafeAreaProvider>
   );
 }
