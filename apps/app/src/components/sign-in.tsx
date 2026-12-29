@@ -49,6 +49,11 @@ export function EntryScreen({ joining }: { joining: boolean }) {
       <Field label="Email" value={email} onChangeText={setEmail} inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect={false} onSubmitEditing={submit} />
       <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete={joining ? 'new-password' : 'current-password'} hint={joining ? `At least ${MIN_PASSWORD} characters` : undefined} onSubmitEditing={submit} />
       {joining && <Checkbox label="I’m 13 or older" checked={oldEnough} onChange={(checked) => { setOldEnough(checked); setProblem(null); }} />}
+      {joining && (
+        <T variant="small">
+          By creating an account you agree to the <Link href="/rules" style={{ color: color.accent }}>community rules</Link> and the <Link href="/privacy" style={{ color: color.accent }}>privacy policy</Link>.
+        </T>
+      )}
       <Problem>{problem}</Problem>
       <Button label={busy ? 'One moment…' : joining ? 'Create account' : 'Sign in'} tone="primary" onPress={submit} disabled={busy} style={{ alignSelf: 'stretch' }} />
       <View style={{ gap: 12 }}>
