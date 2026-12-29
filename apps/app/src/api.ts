@@ -127,6 +127,7 @@ export interface ThreadRow {
   is_removed: boolean;
   active_at: string;
   replies: number;
+  subthreads: number;
   title: TitleCard;
 }
 
@@ -147,6 +148,9 @@ export interface Reply {
 /** A thread with its first replies. */
 export interface Thread extends Omit<Reply, 'parent_id'> {
   subject: string;
+  is_subthread: boolean;
+  /** The thread this one was opened in. Null for a main thread, or when that one is hidden from the visitor. */
+  main: { id: number; subject: string } | null;
   title: TitleCard;
   total: number;
   items: Reply[];
@@ -240,11 +244,12 @@ export const unblockUser = (id: string) => callAsMe<void>('unblock_user', { pers
 export const reportUser = (id: string, post: { kind: PostKind; id: number } | null, reason: string, details: string) =>
   callAsMe<void>('report_user', { person: id, why: reason, more: details, ...(post && { [`reported_${post.kind}`]: post.id }) });
 
-export const getThreads = ({ titleId, person }: { titleId?: number; person?: string }, offset = 0, signal?: AbortSignal) =>
-  callAsMe<{ total: number; items: ThreadRow[] }>('get_threads', { title_id: titleId, person, page_offset: offset }, signal);
+/** Leaves out subthreads, unless asked for one person's threads or those in a `main` thread. */
+export const getThreads = ({ titleId, person, main }: { titleId?: number; person?: string; main?: number }, offset = 0, signal?: AbortSignal) =>
+  callAsMe<{ total: number; items: ThreadRow[] }>('get_threads', { title_id: titleId, person, main, page_offset: offset }, signal);
 export const getThread = (id: number, offset = 0, signal?: AbortSignal) => callAsMe<Thread | null>('get_thread', { wanted_id: id, page_offset: offset }, signal);
-export const startThread = (titleId: number, subject: string, body: string, hasSpoilers: boolean) =>
-  callAsMe<number>('start_thread', { title_id: titleId, new_subject: subject, new_body: body, new_has_spoilers: hasSpoilers });
+export const startThread = (titleId: number, subject: string, body: string, hasSpoilers: boolean, main?: number) =>
+  callAsMe<number>('start_thread', { title_id: titleId, new_subject: subject, new_body: body, new_has_spoilers: hasSpoilers, main });
 export const editThread = (id: number, subject: string, body: string, hasSpoilers: boolean) =>
   callAsMe<void>('edit_thread', { thread: id, new_subject: subject, new_body: body, new_has_spoilers: hasSpoilers });
 export const deleteThread = (id: number) => callAsMe<void>('delete_thread', { thread: id });
