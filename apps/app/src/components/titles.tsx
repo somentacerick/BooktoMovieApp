@@ -11,7 +11,7 @@ import { Heading, T } from './text';
 const GAP = 20;
 
 /** The book and what was made from it, side by side. */
-function Pair({ title, width }: { title: TitleCard; width: number }) {
+export function Pair({ title, width }: { title: TitleCard; width: number }) {
   return (
     <View style={{ flexDirection: 'row', gap: 4 }}>
       <BookCover width={width} title={title.book_title} coverId={title.book_cover_id} decorative />

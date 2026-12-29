@@ -1,8 +1,8 @@
 import { Link, router, useLocalSearchParams, type Href } from 'expo-router';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { browseTitles, searchBooks, useLoad, type BrowseOptions, type MediaType, type Sort, type Status, type TitleCard } from '@/api';
-import { AdSlot, Button, Chip, MediaSwitch } from '@/components/controls';
+import { browseTitles, searchBooks, useLoad, useMore, type BrowseOptions, type MediaType, type Sort, type Status, type TitleCard } from '@/api';
+import { AdSlot, Chip, MediaSwitch, ShowMore } from '@/components/controls';
 import { BookCover } from '@/components/cover';
 import { SearchBox } from '@/components/search-box';
 import { Screen } from '@/components/shell';
@@ -105,26 +105,7 @@ function ChipRow({ label, gutter, wide, children }: { label: string; gutter: num
 /** The list itself, with a button for the next page. Starts over when the search changes. */
 function Results({ first, options, heading }: { first: { total: number; items: TitleCard[] }; options: BrowseOptions; heading: boolean }) {
   const { sidebar } = useLayout();
-  const [more, setMore] = useState<TitleCard[]>([]);
-  const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
-  const request = useRef<AbortController>(undefined);
-  useEffect(() => () => request.current?.abort(), []);
-  const items = [...first.items, ...more];
-
-  async function loadMore() {
-    const abort = (request.current = new AbortController());
-    setState('loading');
-    try {
-      const next = await browseTitles({ ...options, page_offset: items.length }, abort.signal);
-      const known = new Set(items.map((title) => title.id));
-      setMore([...more, ...next.items.filter((title) => !known.has(title.id))]);
-      setState('idle');
-    } catch (error) {
-      if (abort.signal.aborted) return;
-      console.error(error);
-      setState('failed');
-    }
-  }
+  const { items, state, loadMore } = useMore(first.items, async (page_offset, signal) => (await browseTitles({ ...options, page_offset }, signal)).items);
 
   return (
     <View role="region" aria-label="Movies and TV">
@@ -136,12 +117,7 @@ function Results({ first, options, heading }: { first: { total: number; items: T
           {!sidebar && i === 2 && items.length > 5 && <AdSlot height={64} style={{ marginVertical: 12 }} />}
         </Fragment>
       ))}
-      {items.length < first.total && (
-        <View style={{ paddingTop: 20, gap: 10 }}>
-          {state === 'failed' && <T variant="small" role="alert" style={{ textAlign: 'center' }}>The next page didn’t load. Try again.</T>}
-          <Button label={state === 'loading' ? 'Loading…' : 'Show more'} onPress={loadMore} disabled={state === 'loading'} />
-        </View>
-      )}
+      {items.length < first.total && <ShowMore state={state} onPress={loadMore} />}
     </View>
   );
 }

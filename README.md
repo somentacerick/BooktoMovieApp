@@ -16,6 +16,17 @@ Every change to `main` goes online through `.github/workflows/website.yml`. New 
 
 The app's name is a placeholder, set in `apps/app/src/config.ts` and `apps/app/app.config.ts`. "Ad space" boxes mark where ads will go.
 
+## Accounts and reviews
+
+Supabase Auth handles sign-up, sign-in and passwords. Profiles, reviews, blocks and reports are in `supabase/migrations/20261230000000_accounts_reviews.sql`, along with the rules for who may see and change what.
+
+In the Supabase dashboard, under Authentication:
+
+- **URL Configuration:** the Site URL is the website's address, and Redirect URLs has the same address followed by `**`. Links in emails only work with both.
+- **Emails:** Supabase's own email service only writes to members of the Supabase team, twice an hour. Before launch, connect an email service under SMTP Settings and turn on "Confirm email" under Sign In / Providers. Sign-up works with that setting on or off.
+
+Until there is a moderation screen, reports are in the `reports` table. To take a review down, set `is_removed` on its row in `reviews`. To suspend someone, ban them under Authentication > Users.
+
 ## Building the catalog
 
 You need Node 22.18 or newer.
