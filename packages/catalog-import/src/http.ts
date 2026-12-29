@@ -19,8 +19,8 @@ export class RateLimiter {
 
 export class HttpError extends Error {
   status: number;
-  constructor(status: number, url: string) {
-    super(`HTTP ${status} from ${new URL(url).host}${new URL(url).pathname}`);
+  constructor(status: number, url: string, detail: string) {
+    super(`HTTP ${status} from ${new URL(url).host}${new URL(url).pathname}: ${detail.slice(0, 300)}`);
     this.status = status;
   }
 }
@@ -37,8 +37,7 @@ export async function fetchJson(url: string, init: RequestInit, limiter: RateLim
         signal: AbortSignal.timeout(90_000),
       });
       if (response.ok) return await response.json();
-      await response.body?.cancel();
-      const error = new HttpError(response.status, url);
+      const error = new HttpError(response.status, url, await response.text());
       if (response.status !== 429 && response.status < 500) throw error;
       if (attempt >= attempts) throw error;
       retryAfter = Number(response.headers.get('retry-after')) || 0;

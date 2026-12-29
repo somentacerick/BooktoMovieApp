@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import pg from 'pg';
 import { buildCatalog } from '../src/build.ts';
+import { connectPostgres } from '../src/database.ts';
 import { loadCatalog } from '../src/load.ts';
 import { pickBook } from '../src/openlibrary.ts';
 import type { OpenLibraryWork, TmdbTitle, WikidataSource } from '../src/types.ts';
@@ -72,14 +73,15 @@ const url = process.env.TEST_DATABASE_URL;
 test('loading twice changes nothing, and choices made by hand survive', { skip: !url && 'set TEST_DATABASE_URL to run' }, async () => {
   const db = new pg.Client({ connectionString: url });
   await db.connect();
+  const target = await connectPostgres(url!);
   try {
     await db.query('drop schema public cascade; create schema public');
     const migrations = join(import.meta.dirname, '../../../supabase/migrations');
     for (const file of readdirSync(migrations).sort()) await db.query(readFileSync(join(migrations, file), 'utf8'));
 
-    const first = await loadCatalog(url!, await build(titles));
+    const first = await loadCatalog(target, await build(titles));
     assert.deepEqual(first, { books: 2, titles: 5, newAdaptations: 3, statusChanges: 0, toReview: 2 });
-    const again = await loadCatalog(url!, await build(titles));
+    const again = await loadCatalog(target, await build(titles));
     assert.deepEqual(again, { ...first, newAdaptations: 0 });
 
     const verity = `(select a.id from adaptations a join books b on b.id = a.book_id where b.title = 'Verity')`;
@@ -88,16 +90,16 @@ test('loading twice changes nothing, and choices made by hand survive', { skip: 
     // Verity starts filming and gains a Wikidata entry: same rows, one status update.
     const filming = titles.map((t) => (t.tmdbId === 3 ? { ...t, tmdbStatus: 'In Production' } : t));
     const known = [source('Q1', 'Dune', 'Frank Herbert', ['OL1W']), source('Q2', 'Verity', 'Colleen Hoover', ['OL2W'])];
-    const changed = await loadCatalog(url!, await build(filming, known));
+    const changed = await loadCatalog(target, await build(filming, known));
     assert.deepEqual(changed, { ...first, newAdaptations: 0, statusChanges: 1 });
     const after = (await db.query(`select a.id, a.book_id, a.status, b.wikidata_id from adaptations a join books b on b.id = a.book_id where a.id = ${verity}`)).rows[0];
     assert.deepEqual(after, { ...before, status: 'in_production', wikidata_id: 'Q2' });
 
     // An older catalog that only knows the Open Library ID still finds the same book.
-    assert.equal((await loadCatalog(url!, await build(filming))).books, 2);
+    assert.equal((await loadCatalog(target, await build(filming))).books, 2);
 
     await db.query(`update adaptations set status = 'rumored', status_is_manual = true, is_hidden = true where id = ${verity}`);
-    await loadCatalog(url!, await build(filming));
+    await loadCatalog(target, await build(filming));
     const kept = (await db.query(`select status, is_hidden from adaptations where id = ${verity}`)).rows[0];
     assert.deepEqual(kept, { status: 'rumored', is_hidden: true });
 
@@ -108,6 +110,7 @@ test('loading twice changes nothing, and choices made by hand survive', { skip: 
     await assert.rejects(db.query(`insert into books (title) values ('x')`), /row-level security/);
     await db.query('reset role; drop owned by visitor; drop role visitor');
   } finally {
+    await target.close();
     await db.end();
   }
 });

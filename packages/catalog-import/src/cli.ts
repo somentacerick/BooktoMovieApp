@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { buildCatalog, titleKey } from './build.ts';
 import { Cache } from './cache.ts';
 import { isBook } from './classify.ts';
+import { connectPostgres, connectSupabase } from './database.ts';
 import { mapPool } from './http.ts';
 import { loadCatalog } from './load.ts';
 import { fetchWorks, findBooks } from './openlibrary.ts';
@@ -19,7 +20,7 @@ const log = (line: string) => console.log(line);
 const HELP = `Usage: npm run import -- <command>
 
   build   Download from Wikidata, TMDB and Open Library, and write data/catalog.json
-  load    Write data/catalog.json to the database in DATABASE_URL
+  load    Write data/catalog.json to the database set in .env
   all     build, then load
 
 An interrupted build carries on where it stopped.`;
@@ -73,10 +74,11 @@ async function build(): Promise<void> {
 }
 
 async function load(): Promise<void> {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error('Set DATABASE_URL in .env to the database to load into.');
+  const { DATABASE_URL, SUPABASE_PROJECT_REF, SUPABASE_ACCESS_TOKEN } = process.env;
+  if (!DATABASE_URL && !SUPABASE_PROJECT_REF) throw new Error('Set DATABASE_URL or SUPABASE_PROJECT_REF in .env.');
   const catalog: Catalog = JSON.parse(readFileSync(CATALOG, 'utf8'));
-  const result = await loadCatalog(url, catalog);
+  const db = DATABASE_URL ? await connectPostgres(DATABASE_URL) : connectSupabase(SUPABASE_PROJECT_REF!, SUPABASE_ACCESS_TOKEN);
+  const result = await loadCatalog(db, catalog).finally(() => db.close());
   log(`Database now holds ${result.books} books and ${result.titles} movies and shows.`);
   log(`${result.newAdaptations} new adaptations, ${result.statusChanges} status changes, ${result.toReview} titles waiting for a book to be picked.`);
 }
