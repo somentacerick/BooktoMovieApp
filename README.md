@@ -5,8 +5,16 @@ An app for finding, rating and discussing movies and TV series based on books.
 | Folder | What's in it |
 | --- | --- |
 | `packages/catalog-import` | Builds the catalog of books, movies, shows and the links between them |
-| `supabase/migrations` | The database tables |
-| `apps/` | The website and phone app (Expo), coming next |
+| `apps/app` | The website, and later the iPhone and Android apps, from the same code (Expo) |
+| `supabase/migrations` | The database tables, and the functions the app reads from |
+
+## Running the website
+
+You need Node 22.18 or newer. Run `npm install`, then `npm run web`. It reads the live catalog. To use another database, set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY` (the publishable key, never the secret one).
+
+Every change to `main` goes online through `.github/workflows/website.yml`. New files in `supabase/migrations` have to be run on the database before the change that needs them is merged.
+
+The app's name is a placeholder, set in `apps/app/src/config.ts` and `apps/app/app.config.ts`. "Ad space" boxes mark where ads will go.
 
 ## Building the catalog
 

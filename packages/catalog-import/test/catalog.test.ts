@@ -84,6 +84,21 @@ test('loading twice changes nothing, and choices made by hand survive', { skip: 
     const again = await loadCatalog(target, await build(titles));
     assert.deepEqual(again, { ...first, newAdaptations: 0 });
 
+    // What the website reads.
+    const ask = async (sql: string) => (await db.query(`select ${sql} as answer`)).rows[0].answer;
+    const found = await ask(`browse_titles('frank herberts dune')`);
+    assert.equal(found.total, 0);
+    assert.deepEqual((await ask(`browse_titles('DUNE herbert', media => 'tv')`)).items.map((t: { title: string }) => t.title), ['Dune']);
+    assert.equal((await ask(`browse_titles('%')`)).total, 0);
+    assert.deepEqual([(await ask('browse_titles()')).total, (await ask(`browse_titles(with_status => 'confirmed')`)).total], [3, 1]);
+    const [dune] = await ask(`search_books('dune')`);
+    assert.equal(dune.adaptation_count, 2);
+    const book = await ask(`get_book(${dune.id})`);
+    assert.equal(book.titles.length, 2);
+    const page = await ask(`get_title(${book.titles[0].id})`);
+    assert.deepEqual([page.books[0].title, page.related.length], ['Dune', 1]);
+    assert.equal(await ask('get_title(-1)'), null);
+
     const verity = `(select a.id from adaptations a join books b on b.id = a.book_id where b.title = 'Verity')`;
     const before = (await db.query(`select id, book_id from adaptations where id = ${verity}`)).rows[0];
 
@@ -107,6 +122,7 @@ test('loading twice changes nothing, and choices made by hand survive', { skip: 
     await db.query('drop role if exists visitor; create role visitor; grant usage on schema public to visitor; grant select, insert on all tables in schema public to visitor; set role visitor');
     assert.equal((await db.query('select 1 from adaptations')).rowCount, 2);
     assert.equal((await db.query('select 1 from match_reviews')).rowCount, 0);
+    assert.equal((await ask('browse_titles()')).total, 2);
     await assert.rejects(db.query(`insert into books (title) values ('x')`), /row-level security/);
     await db.query('reset role; drop owned by visitor; drop role visitor');
   } finally {
