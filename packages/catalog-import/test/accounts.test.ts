@@ -6,6 +6,7 @@ import { startOver } from './database.ts';
 const ANA = '00000000-0000-0000-0000-00000000000a';
 const BEN = '00000000-0000-0000-0000-00000000000b';
 const CAT = '00000000-0000-0000-0000-00000000000c';
+const MOD = '00000000-0000-0000-0000-00000000000d';
 
 // Needs an empty throwaway Postgres database, so it only runs when given one.
 const url = process.env.TEST_DATABASE_URL;
@@ -46,7 +47,7 @@ test('accounts, reviews, blocks and reports', { skip: !url && 'set TEST_DATABASE
     await as(BEN, `select save_profile(' ben ')`);
     await as(CAT, `select save_profile('cat')`);
     await as(ANA, `select save_profile('Ana', 'Hello')`);
-    assert.deepEqual(await as(ANA, 'select get_me() as answer'), { username: 'Ana', bio: 'Hello' });
+    assert.deepEqual(await as(ANA, 'select get_me() as answer'), { username: 'Ana', bio: 'Hello', is_moderator: false });
     await denied(null, `select save_profile('guest')`);
     await denied(ANA, `insert into profiles (id, username) values (gen_random_uuid(), 'other')`);
     await as(ANA, `update profiles set bio = 'hacked' where username = 'ben'`);
@@ -119,11 +120,79 @@ test('accounts, reviews, blocks and reports', { skip: !url && 'set TEST_DATABASE
     assert.equal((await reviews(ANA)).mine.body, 'Loved it');
   });
 
+  await t.test('only moderators handle reports', async () => {
+    for (const sql of ['select get_reports()', 'select get_banned()', 'select dismiss_reports(array[1])', 'select set_review_removed(1, true)', `select set_banned('${BEN}', true)`]) {
+      await assert.rejects(as(null, sql), { code: '42501' }, sql);
+      await assert.rejects(as(CAT, sql), { code: '42501' }, sql);
+    }
+    await denied(CAT, `insert into private.moderators values ('${CAT}')`);
+    await denied(CAT, 'select * from private.bans');
+
+    await db.query(`insert into auth.users values ('${MOD}')`);
+    await as(MOD, `select save_profile('Boss')`);
+    await db.query(`insert into private.moderators values ('${MOD}')`);
+    assert.equal((await as(MOD, 'select get_me() as answer')).is_moderator, true);
+  });
+
+  const queue = (handled = false) => as(MOD, 'select get_reports($1) as answer', [handled]);
+
+  await t.test('reports about the same thing come together', async () => {
+    await as(ANA, `select report_user('${BEN}', null, 'spam')`);
+    const { total, items } = await queue();
+    assert.equal(total, 2);
+    const [review, profile] = items;
+    // Ben deleted the review, so all that is left is the copy.
+    assert.deepEqual([review.is_review, review.review, review.reports[0].body, review.reports[0].reporter], [true, null, 'Hated it', 'cat']);
+    assert.deepEqual([profile.is_review, profile.username, profile.reports.map((r: { reason: string }) => r.reason)], [false, 'ben', ['creepy', 'spam']]);
+    assert.equal((await as(MOD, 'select get_reports(false, 1, 1) as answer')).items[0].id, profile.id);
+
+    await as(MOD, 'select dismiss_reports($1)', [[review.reports[0].id]]);
+    assert.deepEqual([(await queue()).total, (await queue(true)).total], [1, 1]);
+  });
+
+  await t.test('taking a review down and putting it back', async () => {
+    await as(CAT, `select save_review(1, 2, 'Rude words')`);
+    const { id } = (await reviews(BEN)).items[0];
+    await as(BEN, `select report_user('${CAT}', ${id}, 'harassment')`);
+    const found = (await queue()).items[1];
+    assert.deepEqual([found.review.body, found.review.title.title, found.person.removed], ['Rude words', 'Dune', 0]);
+    await as(MOD, `select set_review_removed(${id}, true)`);
+    assert.deepEqual([(await reviews(BEN)).total, (await reviews(CAT)).mine.is_removed, (await queue()).total], [0, true, 1]);
+    assert.equal((await queue(true)).items[0].person.removed, 1);
+    await as(MOD, `select set_review_removed(${id}, false)`);
+    assert.equal((await reviews(BEN)).total, 1);
+  });
+
+  await t.test('a ban hides someone and stops them, until it is lifted', async () => {
+    await as(MOD, `select set_banned('${CAT}', true)`);
+    const seen = await reviews(null);
+    assert.deepEqual([seen.total, seen.rating.count], [0, 0]);
+    assert.equal(await as(null, `select get_profile('cat') as answer`), null);
+    // Still signed in, but nothing works.
+    for (const sql of ['select save_review(1, 5)', `select save_profile('new_cat')`, `select report_user('${BEN}', null, 'spam')`, 'select delete_account()']) {
+      await assert.rejects(as(CAT, sql), { code: '42501' }, sql);
+    }
+    await as(CAT, 'select delete_review(1)');
+    assert.deepEqual((await as(MOD, 'select get_banned() as answer')).map((p: { username: string }) => p.username), ['cat']);
+    const until = `select banned_until > now() + interval '50 years' as banned from auth.users where id = '${CAT}'`;
+    assert.equal((await db.query(until)).rows[0].banned, true);
+
+    await as(MOD, `select set_banned('${CAT}', false)`);
+    assert.equal((await reviews(null)).items[0].body, 'Rude words');
+    assert.equal((await db.query(until)).rows[0].banned, null);
+    await as(CAT, 'select save_review(1, 3)');
+
+    await as(MOD, `select set_banned('${BEN}', true)`);
+    assert.equal((await queue()).total, 0);
+    await as(MOD, `select set_banned('${BEN}', false)`);
+    await assert.rejects(as(MOD, `select set_banned('${MOD}', true)`), { code: '42501' });
+  });
+
   await t.test('deleting an account takes everything with it', async () => {
     await denied(null, 'select delete_account()');
     await as(BEN, 'select delete_account()');
     const { rows } = await db.query(`select (select count(*)::int from auth.users) as users, (select count(*)::int from profiles) as profiles,
       (select count(*)::int from reports where reported_id is null and reported_username = 'ben') as reports`);
-    assert.deepEqual(rows[0], { users: 2, profiles: 2, reports: 2 });
+    assert.deepEqual(rows[0], { users: 3, profiles: 3, reports: 3 });
   });
 });

@@ -16,7 +16,7 @@ export function useReviews(titleId: number | null) {
   return useLoad(user === undefined || titleId === null ? null : `reviews:${titleId}:${user?.id}`, (signal) => getReviews(titleId!, 0, signal));
 }
 
-/** After writing, reporting or blocking, every rating and list of reviews may differ. */
+/** After writing, reporting, blocking or moderating, every rating and list of reviews may differ. */
 export const refreshReviews = () => refresh('reviews:', 'profile:', 'blocked:');
 
 export const REMOVED = 'A moderator removed your review, so only you can see it.';

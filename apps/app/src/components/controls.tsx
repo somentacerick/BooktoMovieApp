@@ -68,7 +68,7 @@ export function ConfirmButton({ label, question, confirm, onConfirm, disabled }:
   const [asking, setAsking] = useState(false);
   if (!asking) return <Button label={label} onPress={() => setAsking(true)} disabled={disabled} style={{ alignSelf: 'flex-start' }} />;
   return (
-    <View role="alert" style={{ gap: 10, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: color.danger }}>
+    <View role="alert" style={{ maxWidth: '100%', gap: 10, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: color.danger }}>
       <T>{question}</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Button label={confirm} tone="danger" onPress={onConfirm} disabled={disabled} />

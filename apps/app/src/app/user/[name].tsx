@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import { blockUser, getProfile, unblockUser, useLoad, useMore, type Profile } from '@/api';
 import { Button, ConfirmButton, ShowMore } from '@/components/controls';
 import { Notice, Problem, useAction } from '@/components/form';
+import { useReports } from '@/components/reports';
 import { REMOVED, refreshReviews, ReportLink, ReviewBody } from '@/components/reviews';
 import { Screen } from '@/components/shell';
 import { Empty, LoadFailed, Loading, PageTitle } from '@/components/states';
@@ -26,8 +27,14 @@ export default function ProfilePage() {
   );
 }
 
+function ReportsButton() {
+  const { data } = useReports(false);
+  return <Button label={data?.total ? `Reports (${data.total})` : 'Reports'} tone={data?.total ? 'primary' : 'plain'} onPress={() => router.push('/reports')} />;
+}
+
 function Details({ profile }: { profile: Profile }) {
   const needsAccount = useNeedsAccount();
+  const { me } = useSession();
   const { busy, problem, run } = useAction();
   const { items, state, loadMore } = useMore(profile.items, async (offset, signal) => (await getProfile(profile.username, offset, signal))?.items ?? []);
   const change = (action: (id: string) => Promise<void>) => needsAccount() && run(async () => {
@@ -45,7 +52,12 @@ function Details({ profile }: { profile: Profile }) {
           </T>
         </View>
         {profile.bio !== '' && !profile.is_blocked && <T>{profile.bio}</T>}
-        {profile.is_me ? <Button label="Edit profile and settings" onPress={() => router.push('/settings')} style={{ alignSelf: 'flex-start' }} />
+        {profile.is_me ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            <Button label="Edit profile and settings" onPress={() => router.push('/settings')} />
+            {me?.is_moderator && <ReportsButton />}
+          </View>
+        )
           : profile.is_blocked ? (
             <Notice>
               <T>You blocked {profile.username}. You don’t see each other’s reviews.</T>

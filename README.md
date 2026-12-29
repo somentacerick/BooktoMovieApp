@@ -25,7 +25,13 @@ In the Supabase dashboard, under Authentication:
 - **URL Configuration:** the Site URL is the website's address, and Redirect URLs has the same address followed by `**`. Links in emails only work with both.
 - **Emails:** Supabase's own email service only writes to members of the Supabase team, twice an hour. Before launch, connect an email service under SMTP Settings and turn on "Confirm email" under Sign In / Providers. Sign-up works with that setting on or off.
 
-Until there is a moderation screen, reports are in the `reports` table. To take a review down, set `is_removed` on its row in `reviews`. To suspend someone, ban them under Authentication > Users.
+Moderators get a Reports button on their own profile, where they can dismiss reports, take reviews down and ban people, and undo the last two. To make someone a moderator, have them sign up, then run this in the Supabase SQL editor with their email:
+
+```sql
+insert into private.moderators select id from auth.users where email = 'them@example.com';
+```
+
+Ban people from that page, not under Authentication > Users. Only the page also hides what they posted.
 
 ## Building the catalog
 
