@@ -6,8 +6,9 @@
   "engines": { "node": ">=22.18" },
   "scripts": {
     "import": "npm run import --workspace catalog-import --",
+    "web": "npm run web --workspace app",
     "test": "npm test --workspaces --if-present",
-    "typecheck": "tsc --noEmit -p packages/catalog-import"
+    "typecheck": "tsc --noEmit -p packages/catalog-import && npm run typecheck --workspace app"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

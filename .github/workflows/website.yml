@@ -1,0 +1,31 @@
+# Puts the website online after each change to main. Needs Settings > Pages >
+# Source set to "GitHub Actions" once.
+name: Website
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency: website
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build:web --workspace app
+        env:
+          BASE_URL: /${{ github.event.repository.name }}
+          EXPO_NO_TELEMETRY: '1'
+      - uses: actions/upload-pages-artifact@v4
+        with: { path: apps/app/dist }
+      - id: deployment
+        uses: actions/deploy-pages@v4
