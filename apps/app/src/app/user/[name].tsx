@@ -4,10 +4,11 @@ import { blockUser, getProfile, unblockUser, useLoad, useMore, type Profile } fr
 import { Button, ConfirmButton, ShowMore } from '@/components/controls';
 import { Notice, Problem, useAction } from '@/components/form';
 import { useReports } from '@/components/reports';
-import { REMOVED, refreshReviews, ReportLink, ReviewBody } from '@/components/reviews';
+import { REMOVED, refreshPosts, ReportLink, ReviewBody } from '@/components/reviews';
 import { Screen } from '@/components/shell';
 import { Empty, LoadFailed, Loading, PageTitle } from '@/components/states';
 import { Heading, T } from '@/components/text';
+import { ThreadList, useThreads } from '@/components/threads';
 import { Pair } from '@/components/titles';
 import { count, longDate, titleHref } from '@/format';
 import { useNeedsAccount, useSession } from '@/session';
@@ -39,7 +40,7 @@ function Details({ profile }: { profile: Profile }) {
   const { items, state, loadMore } = useMore(profile.items, async (offset, signal) => (await getProfile(profile.username, offset, signal))?.items ?? []);
   const change = (action: (id: string) => Promise<void>) => needsAccount() && run(async () => {
     await action(profile.id);
-    refreshReviews();
+    refreshPosts();
   });
   return (
     <View style={{ maxWidth: 720, gap: 24 }}>
@@ -60,12 +61,12 @@ function Details({ profile }: { profile: Profile }) {
         )
           : profile.is_blocked ? (
             <Notice>
-              <T>You blocked {profile.username}. You don’t see each other’s reviews.</T>
+              <T>You blocked {profile.username}. You don’t see each other’s posts.</T>
               <Button label="Unblock" onPress={() => change(unblockUser)} disabled={busy} style={{ alignSelf: 'flex-start' }} />
             </Notice>
           ) : (
             <>
-              <ConfirmButton label="Block" question={`You and ${profile.username} won’t see each other’s profile or reviews. We don’t tell them.`} confirm="Block" onConfirm={() => change(blockUser)} disabled={busy} />
+              <ConfirmButton label="Block" question={`You and ${profile.username} won’t see each other’s profile or posts. We don’t tell them.`} confirm="Block" onConfirm={() => change(blockUser)} disabled={busy} />
               <ReportLink person={profile.id} name={profile.username} label={`Report ${profile.username}`} />
             </>
           )}
@@ -85,7 +86,7 @@ function Details({ profile }: { profile: Profile }) {
                 <Link href={titleHref(review.title)}>
                   <T variant="strong"><T variant="strong" book>{review.title.book_title}</T> → {review.title.title}</T>
                 </Link>
-                <ReviewBody review={review} open={profile.is_me} action={!profile.is_me && review.body ? <ReportLink person={profile.id} name={profile.username} review={review.id} /> : undefined} />
+                <ReviewBody review={review} open={profile.is_me} action={!profile.is_me && review.body ? <ReportLink person={profile.id} name={profile.username} post={{ kind: 'review', id: review.id }} /> : undefined} />
                 {review.is_removed && <T variant="small">{REMOVED}</T>}
               </View>
             </View>
@@ -93,6 +94,18 @@ function Details({ profile }: { profile: Profile }) {
           {items.length < profile.total && <ShowMore state={state} onPress={loadMore} />}
         </View>
       )}
+      {!profile.is_blocked && <Threads person={profile.id} />}
+    </View>
+  );
+}
+
+function Threads({ person }: { person: string }) {
+  const { data } = useThreads({ person });
+  if (!data?.total) return null;
+  return (
+    <View role="region" aria-label="Threads">
+      <Heading style={{ marginBottom: 8 }}>Threads</Heading>
+      <ThreadList first={data} filter={{ person }} />
     </View>
   );
 }

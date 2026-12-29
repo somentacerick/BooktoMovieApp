@@ -1,7 +1,7 @@
 import { Link, router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
-import { getReviews, refresh, saveReview, useLoad, useMore, type Loaded, type OthersReview, type Review, type TitleDetails, type TitleReviews } from '@/api';
+import { getReviews, refresh, saveReview, useLoad, useMore, type Loaded, type OthersReview, type PostKind, type Review, type TitleDetails, type TitleReviews } from '@/api';
 import { count, longDate } from '@/format';
 import { useNeedsAccount, useSession } from '@/session';
 import { color } from '@/theme';
@@ -16,8 +16,8 @@ export function useReviews(titleId: number | null) {
   return useLoad(user === undefined || titleId === null ? null : `reviews:${titleId}:${user?.id}`, (signal) => getReviews(titleId!, 0, signal));
 }
 
-/** After writing, reporting, blocking or moderating, every rating and list of reviews may differ. */
-export const refreshReviews = () => refresh('reviews:', 'profile:', 'blocked:');
+/** After reviewing, reporting, blocking or moderating, every rating and list of posts may differ. */
+export const refreshPosts = () => refresh('reviews:', 'profile:', 'blocked:', 'threads:', 'thread:');
 
 export const REMOVED = 'A moderator removed your review, so only you can see it.';
 
@@ -36,7 +36,7 @@ export function RatingBox({ title, reviews }: { title: TitleDetails; reviews: Lo
     run(async () => {
       try {
         await saveReview(title.id, stars);
-        refreshReviews();
+        refreshPosts();
       } catch (error) {
         setTapped(undefined);
         throw error;
@@ -101,7 +101,7 @@ function Others({ titleId, first }: { titleId: number; first: TitleReviews }) {
         <View key={review.id} role="article" style={{ paddingVertical: 14, borderTopWidth: 1, borderTopColor: color.line }}>
           <ReviewBody review={review}
             by={<Link href={{ pathname: '/user/[name]', params: { name: review.username } }}><T variant="strong">{review.username}</T></Link>}
-            action={<ReportLink person={review.user_id} name={review.username} review={review.id} />} />
+            action={<ReportLink person={review.user_id} name={review.username} post={{ kind: 'review', id: review.id }} />} />
         </View>
       ))}
       {items.length < first.total && <ShowMore state={state} onPress={loadMore} />}
@@ -109,9 +109,9 @@ function Others({ titleId, first }: { titleId: number; first: TitleReviews }) {
   );
 }
 
-export function ReportLink({ person, name, review, label = 'Report' }: { person: string; name: string; review?: number; label?: string }) {
+export function ReportLink({ person, name, post, label = 'Report' }: { person: string; name: string; post?: { kind: PostKind; id: number }; label?: string }) {
   return (
-    <Link href={{ pathname: '/report', params: { person, name, ...(review && { review: String(review) }) } }} aria-label={review ? `Report ${name}’s review` : `Report ${name}`}>
+    <Link href={{ pathname: '/report', params: { person, name, ...(post && { kind: post.kind, id: String(post.id) }) } }} aria-label={post ? `Report ${name}’s ${post.kind}` : `Report ${name}`}>
       <T variant="small">{label}</T>
     </Link>
   );
@@ -119,11 +119,8 @@ export function ReportLink({ person, name, review, label = 'Report' }: { person:
 
 const LONG = 700;
 
-/** Stars, date and text. Spoilers stay hidden until asked for. */
+/** Stars, date and text. */
 export function ReviewBody({ review, by, action, open = false }: { review: Review; by?: ReactNode; action?: ReactNode; open?: boolean }) {
-  const [shown, setShown] = useState(open);
-  const [full, setFull] = useState(false);
-  const long = review.body.length > LONG && !full;
   return (
     <View style={{ gap: 6 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
@@ -132,16 +129,28 @@ export function ReviewBody({ review, by, action, open = false }: { review: Revie
         <T variant="small" style={{ flex: 1 }}>{longDate(review.created_at.slice(0, 10))}</T>
         {action}
       </View>
-      {!review.body ? null : review.has_spoilers && !shown ? (
-        <Pressable role="button" onPress={() => setShown(true)} style={{ padding: 12, borderRadius: 10, backgroundColor: color.soft }}>
-          <T variant="small">This review has spoilers. <T variant="small" style={{ color: color.accent }}>Show it</T></T>
-        </Pressable>
-      ) : (
-        <>
-          <T>{long ? `${review.body.slice(0, LONG).trimEnd()}…` : review.body}</T>
-          {long && <Pressable role="button" onPress={() => setFull(true)} style={{ alignSelf: 'flex-start' }}><T variant="strong" style={{ color: color.accent }}>Read more</T></Pressable>}
-        </>
-      )}
+      <PostText body={review.body} hasSpoilers={review.has_spoilers} what="review" open={open} />
     </View>
+  );
+}
+
+/** What someone wrote. Spoilers stay hidden until asked for, and long text is cut short. */
+export function PostText({ body, hasSpoilers, what, open = false }: { body: string; hasSpoilers: boolean; what: string; open?: boolean }) {
+  const [shown, setShown] = useState(open);
+  const [full, setFull] = useState(false);
+  const long = body.length > LONG && !full;
+  if (!body) return null;
+  if (hasSpoilers && !shown) {
+    return (
+      <Pressable role="button" onPress={() => setShown(true)} style={{ padding: 12, borderRadius: 10, backgroundColor: color.soft }}>
+        <T variant="small">This {what} has spoilers. <T variant="small" style={{ color: color.accent }}>Show it</T></T>
+      </Pressable>
+    );
+  }
+  return (
+    <>
+      <T>{long ? `${body.slice(0, LONG).trimEnd()}…` : body}</T>
+      {long && <Pressable role="button" onPress={() => setFull(true)} style={{ alignSelf: 'flex-start' }}><T variant="strong" style={{ color: color.accent }}>Read more</T></Pressable>}
+    </>
   );
 }

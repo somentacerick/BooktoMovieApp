@@ -44,7 +44,7 @@ export function EntryScreen({ joining }: { joining: boolean }) {
     );
   }
   return (
-    <FormScreen title={joining ? 'Create your account' : 'Sign in'} note={joining ? 'Rate movies and shows, and write reviews.' : undefined}>
+    <FormScreen title={joining ? 'Create your account' : 'Sign in'} note={joining ? 'Rate movies and shows, write reviews and join discussions.' : undefined}>
       {failed && <LoadFailed retry={retry} />}
       <Field label="Email" value={email} onChangeText={setEmail} inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect={false} onSubmitEditing={submit} />
       <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete={joining ? 'new-password' : 'current-password'} hint={joining ? `At least ${MIN_PASSWORD} characters` : undefined} onSubmitEditing={submit} />

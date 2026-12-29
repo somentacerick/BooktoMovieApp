@@ -16,16 +16,16 @@ Every change to `main` goes online through `.github/workflows/website.yml`. New 
 
 The app's name is a placeholder, set in `apps/app/src/config.ts` and `apps/app/app.config.ts`. "Ad space" boxes mark where ads will go.
 
-## Accounts and reviews
+## Accounts, reviews and discussions
 
-Supabase Auth handles sign-up, sign-in and passwords. Profiles, reviews, blocks and reports are in `supabase/migrations/20261230000000_accounts_reviews.sql`, along with the rules for who may see and change what.
+Supabase Auth handles sign-up, sign-in and passwords. Profiles, reviews, blocks and reports are in `supabase/migrations/20261230000000_accounts_reviews.sql`, along with the rules for who may see and change what. Threads and replies are in `20270101000000_threads.sql`, with the same rules.
 
 In the Supabase dashboard, under Authentication:
 
 - **URL Configuration:** the Site URL is the website's address, and Redirect URLs has the same address followed by `**`. Links in emails only work with both.
 - **Emails:** Supabase's own email service only writes to members of the Supabase team, twice an hour. Before launch, connect an email service under SMTP Settings and turn on "Confirm email" under Sign In / Providers. Sign-up works with that setting on or off.
 
-Moderators get a Reports button on their own profile, where they can dismiss reports, take reviews down and ban people, and undo the last two. To make someone a moderator, have them sign up, then run this in the Supabase SQL editor with their email:
+Moderators get a Reports button on their own profile, where they can dismiss reports, take posts down and ban people, and undo the last two. To make someone a moderator, have them sign up, then run this in the Supabase SQL editor with their email:
 
 ```sql
 insert into private.moderators select id from auth.users where email = 'them@example.com';

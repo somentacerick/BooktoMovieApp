@@ -5,7 +5,7 @@ import { auth } from '@/auth';
 import { Button, ConfirmButton } from '@/components/controls';
 import { FormScreen, Problem, useAction } from '@/components/form';
 import { ProfileForm } from '@/components/profile-form';
-import { refreshReviews } from '@/components/reviews';
+import { refreshPosts } from '@/components/reviews';
 import { Screen } from '@/components/shell';
 import { LoadFailed, Loading } from '@/components/states';
 import { Heading, T } from '@/components/text';
@@ -30,8 +30,8 @@ export default function Settings() {
         <T>Signed in as {user.email}. Only you can see this address.</T>
         <Link href="/reset-password"><T style={{ color: color.accent }}>Change password</T></Link>
         <Button label="Sign out" onPress={() => run(signOut)} disabled={busy} style={{ alignSelf: 'flex-start' }} />
-        <ConfirmButton label="Delete account" question="This deletes your account, profile, ratings and reviews for good." confirm="Delete everything" disabled={busy}
-          onConfirm={() => run(async () => { await deleteAccount(); await signOut(); refreshReviews(); })} />
+        <ConfirmButton label="Delete account" question="This deletes your account, profile, ratings, reviews and replies for good, and the threads you started with everyone’s replies in them." confirm="Delete everything" disabled={busy}
+          onConfirm={() => run(async () => { await deleteAccount(); await signOut(); refreshPosts(); })} />
         <Problem>{problem}</Problem>
       </View>
     </FormScreen>
@@ -48,7 +48,7 @@ function Blocked({ userId }: { userId: string }) {
       {data.map(({ id, username }) => (
         <View key={id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <T>{username ?? 'Someone whose profile is hidden'}</T>
-          <Button label="Unblock" disabled={busy} onPress={() => run(async () => { await unblockUser(id); refreshReviews(); })} />
+          <Button label="Unblock" disabled={busy} onPress={() => run(async () => { await unblockUser(id); refreshPosts(); })} />
         </View>
       ))}
       <Problem>{problem}</Problem>

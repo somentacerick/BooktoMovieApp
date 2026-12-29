@@ -14,7 +14,7 @@ export default function Welcome() {
   if (failed) return <Screen><LoadFailed retry={retry} /></Screen>;
   if (me === undefined) return <Screen><Loading /></Screen>;
   return (
-    <FormScreen title="Pick a username" note="It’s the name on your ratings and reviews. You can change it later.">
+    <FormScreen title="Pick a username" note="It’s the name on everything you post. You can change it later.">
       <ProfileForm me={null} action="Finish" />
     </FormScreen>
   );
