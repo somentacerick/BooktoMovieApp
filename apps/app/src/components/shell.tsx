@@ -13,6 +13,7 @@ import { TmdbLogo } from './tmdb-logo';
 const TABS = [
   { href: '/', label: 'Home', icon: 'home' },
   { href: '/browse', label: 'Browse', icon: 'browse' },
+  { href: '/discuss', label: 'Discuss', icon: 'chat' },
   { href: '/profile', label: 'Profile', icon: 'person' },
 ] as const;
 
@@ -21,6 +22,7 @@ function useActiveTab() {
   const { me } = useSession();
   if (path === '/') return '/';
   if (/^\/(browse|search|movie|show|book|review|report)(\/|$)/.test(path)) return '/browse';
+  if (/^\/(discuss|thread|new-thread)(\/|$)/.test(path)) return '/discuss';
   if (path.startsWith('/user/') && path !== `/user/${me?.username}`) return '/browse';
   return '/profile';
 }

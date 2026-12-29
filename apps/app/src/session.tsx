@@ -34,11 +34,12 @@ export const safeNext = (next: string | undefined) => (next && /^\/(?![/\\])/.te
 
 /**
  * For what needs an account. Returns a function that says whether to go ahead,
- * and otherwise sends the visitor to sign in and back.
+ * and otherwise sends the visitor to sign in and back, or on to `then`.
  */
-export function useNeedsAccount() {
+export function useNeedsAccount(then?: string) {
   const { user, me } = useSession();
-  const next = usePathname();
+  const here = usePathname();
+  const next = then ?? here;
   return () => {
     if (me) return true;
     if (user === null) router.push({ pathname: '/sign-in', params: { next } });

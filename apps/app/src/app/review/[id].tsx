@@ -5,7 +5,7 @@ import { deleteReview, getTitle, saveReview, useLoad, type OwnReview, type Title
 import { Button, ConfirmButton } from '@/components/controls';
 import { BookCover, Poster } from '@/components/cover';
 import { Checkbox, Field, FormScreen, Problem, useAction } from '@/components/form';
-import { REMOVED, refreshReviews, useReviews } from '@/components/reviews';
+import { REMOVED, refreshPosts, useReviews } from '@/components/reviews';
 import { Screen } from '@/components/shell';
 import { StarPicker } from '@/components/stars';
 import { Empty, LoadFailed, Loading } from '@/components/states';
@@ -37,7 +37,7 @@ function Editor({ title, mine }: { title: TitleDetails; mine: OwnReview | null }
   const [hasSpoilers, setHasSpoilers] = useState(mine?.has_spoilers ?? false);
   const book = title.books[0]!;
   const leave = () => {
-    refreshReviews();
+    refreshPosts();
     router.dismissTo(titleHref(title));
   };
   function submit() {

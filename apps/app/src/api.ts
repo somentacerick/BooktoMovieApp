@@ -117,18 +117,68 @@ export interface Profile {
   items: (OwnReview & { title: TitleCard })[];
 }
 
+/** A discussion about a movie or show, as listed. */
+export interface ThreadRow {
+  id: number;
+  subject: string;
+  username: string;
+  has_spoilers: boolean;
+  /** Taken down by a moderator. Only its writer still gets it. */
+  is_removed: boolean;
+  active_at: string;
+  replies: number;
+  title: TitleCard;
+}
+
+export interface Reply {
+  id: number;
+  /** The reply it answers. That one can be missing, when it was deleted or is hidden from the visitor. */
+  parent_id: number | null;
+  user_id: string;
+  username: string;
+  body: string;
+  has_spoilers: boolean;
+  is_removed: boolean;
+  is_edited: boolean;
+  is_mine: boolean;
+  created_at: string;
+}
+
+/** A thread with its first replies. */
+export interface Thread extends Omit<Reply, 'parent_id'> {
+  subject: string;
+  title: TitleCard;
+  total: number;
+  items: Reply[];
+}
+
+/** What people can post, and others can report. */
+export type PostKind = 'review' | 'thread' | 'reply';
+
 export type ReportReason = 'personal_info' | 'harassment' | 'creepy' | 'spam' | 'hate' | 'spoiler' | 'other';
 
-/** One review or profile that was reported, by one or more people. */
+/** One post or profile that was reported, by one or more people. */
 export interface ReportCase {
   id: number;
-  is_review: boolean;
+  kind: PostKind | 'profile';
   username: string;
   handled_at: string | null;
   /** Null once they deleted their account. */
   person: { id: string; bio: string; created_at: string; is_banned: boolean; is_moderator: boolean; removed: number } | null;
   /** As it is now. Null for a report about a profile, or once its writer deleted it. */
-  review: (OwnReview & { title: { id: number; media_type: MediaType; title: string } }) | null;
+  post: {
+    id: number;
+    /** Only for a review. */
+    stars: number | null;
+    /** The thread it is, or is in. Null for a review. */
+    subject: string | null;
+    thread_id: number | null;
+    body: string;
+    has_spoilers: boolean;
+    is_removed: boolean;
+    created_at: string;
+    title: { id: number; media_type: MediaType; title: string };
+  } | null;
   /** Each with a copy of what it was about at the time. */
   reports: { id: number; reason: ReportReason; details: string; created_at: string; reporter: string | null; username: string; bio: string; body: string | null }[];
 }
@@ -186,14 +236,28 @@ export const getProfile = (username: string, offset = 0, signal?: AbortSignal) =
 export const getBlocked = (signal?: AbortSignal) => callAsMe<{ id: string; username: string | null }[]>('get_blocked', {}, signal);
 export const blockUser = (id: string) => callAsMe<void>('block_user', { person: id });
 export const unblockUser = (id: string) => callAsMe<void>('unblock_user', { person: id });
-export const reportUser = (id: string, reviewId: number | null, reason: string, details: string) =>
-  callAsMe<void>('report_user', { person: id, reported_review: reviewId, why: reason, more: details });
+/** Without a post, reports the person's profile. */
+export const reportUser = (id: string, post: { kind: PostKind; id: number } | null, reason: string, details: string) =>
+  callAsMe<void>('report_user', { person: id, why: reason, more: details, ...(post && { [`reported_${post.kind}`]: post.id }) });
+
+export const getThreads = ({ titleId, person }: { titleId?: number; person?: string }, offset = 0, signal?: AbortSignal) =>
+  callAsMe<{ total: number; items: ThreadRow[] }>('get_threads', { title_id: titleId, person, page_offset: offset }, signal);
+export const getThread = (id: number, offset = 0, signal?: AbortSignal) => callAsMe<Thread | null>('get_thread', { wanted_id: id, page_offset: offset }, signal);
+export const startThread = (titleId: number, subject: string, body: string, hasSpoilers: boolean) =>
+  callAsMe<number>('start_thread', { title_id: titleId, new_subject: subject, new_body: body, new_has_spoilers: hasSpoilers });
+export const editThread = (id: number, subject: string, body: string, hasSpoilers: boolean) =>
+  callAsMe<void>('edit_thread', { thread: id, new_subject: subject, new_body: body, new_has_spoilers: hasSpoilers });
+export const deleteThread = (id: number) => callAsMe<void>('delete_thread', { thread: id });
+export const addReply = (threadId: number, body: string, hasSpoilers: boolean, parentId: number | null) =>
+  callAsMe<number>('add_reply', { thread: threadId, new_body: body, new_has_spoilers: hasSpoilers, parent: parentId });
+export const editReply = (id: number, body: string, hasSpoilers: boolean) => callAsMe<void>('edit_reply', { reply: id, new_body: body, new_has_spoilers: hasSpoilers });
+export const deleteReply = (id: number) => callAsMe<void>('delete_reply', { reply: id });
 
 // For moderators only.
 export const getReports = (handled: boolean, offset = 0, signal?: AbortSignal) =>
   callAsMe<{ total: number; items: ReportCase[] }>('get_reports', { handled, page_offset: offset }, signal);
 export const dismissReports = (ids: number[]) => callAsMe<void>('dismiss_reports', { report_ids: ids });
-export const setReviewRemoved = (id: number, removed: boolean) => callAsMe<void>('set_review_removed', { review: id, removed });
+export const setRemoved = (kind: PostKind, id: number, removed: boolean) => callAsMe<void>('set_removed', { post_kind: kind, post: id, removed });
 export const setBanned = (id: string, banned: boolean) => callAsMe<void>('set_banned', { person: id, banned });
 export const getBanned = (signal?: AbortSignal) => callAsMe<{ id: string; username: string; banned_at: string }[]>('get_banned', {}, signal);
 

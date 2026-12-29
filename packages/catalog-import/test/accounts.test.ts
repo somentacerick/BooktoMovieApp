@@ -10,7 +10,7 @@ const MOD = '00000000-0000-0000-0000-00000000000d';
 
 // Needs an empty throwaway Postgres database, so it only runs when given one.
 const url = process.env.TEST_DATABASE_URL;
-test('accounts, reviews, blocks and reports', { skip: !url && 'set TEST_DATABASE_URL to run' }, async (t) => {
+test('accounts, reviews, threads, blocks and reports', { skip: !url && 'set TEST_DATABASE_URL to run' }, async (t) => {
   const db = new pg.Client({ connectionString: url });
   await db.connect();
   t.after(() => db.end());
@@ -95,18 +95,18 @@ test('accounts, reviews, blocks and reports', { skip: !url && 'set TEST_DATABASE
 
   await t.test('reports keep a copy and stay private', async () => {
     const id = (await reviews(CAT)).items.find((r: { username: string }) => r.username === 'ben').id;
-    await as(CAT, `select report_user('${BEN}', ${id}, 'hate', 'Look')`);
-    await as(CAT, `select report_user('${BEN}', ${id}, 'spam')`);
-    await as(CAT, `select report_user('${BEN}', null, 'creepy')`);
-    await as(CAT, `select report_user('${ANA}', ${id}, 'spam')`);
-    await assert.rejects(as(CAT, `select report_user('${CAT}', null, 'spam')`), { code: '42501' });
-    await denied(null, `select report_user('${BEN}', null, 'spam')`);
+    await as(CAT, `select report_user('${BEN}', 'hate', 'Look', ${id})`);
+    await as(CAT, `select report_user('${BEN}', 'spam', reported_review => ${id})`);
+    await as(CAT, `select report_user('${BEN}', 'creepy')`);
+    await as(CAT, `select report_user('${ANA}', 'spam', reported_review => ${id})`);
+    await assert.rejects(as(CAT, `select report_user('${CAT}', 'spam')`), { code: '42501' });
+    await denied(null, `select report_user('${BEN}', 'spam')`);
     await denied(CAT, 'select * from reports');
     await as(BEN, 'select delete_review(1)');
-    const { rows } = await db.query('select reported_username, review_id, review_body, reason from reports order by id');
+    const { rows } = await db.query('select reported_username, kind, review_id, body, reason from reports order by id');
     assert.deepEqual(rows, [
-      { reported_username: 'ben', review_id: null, review_body: 'Hated it', reason: 'hate' },
-      { reported_username: 'ben', review_id: null, review_body: null, reason: 'creepy' },
+      { reported_username: 'ben', kind: 'review', review_id: null, body: 'Hated it', reason: 'hate' },
+      { reported_username: 'ben', kind: 'profile', review_id: null, body: null, reason: 'creepy' },
     ]);
   });
 
@@ -121,7 +121,7 @@ test('accounts, reviews, blocks and reports', { skip: !url && 'set TEST_DATABASE
   });
 
   await t.test('only moderators handle reports', async () => {
-    for (const sql of ['select get_reports()', 'select get_banned()', 'select dismiss_reports(array[1])', 'select set_review_removed(1, true)', `select set_banned('${BEN}', true)`]) {
+    for (const sql of ['select get_reports()', 'select get_banned()', 'select dismiss_reports(array[1])', `select set_removed('review', 1, true)`, `select set_banned('${BEN}', true)`]) {
       await assert.rejects(as(null, sql), { code: '42501' }, sql);
       await assert.rejects(as(CAT, sql), { code: '42501' }, sql);
     }
@@ -137,13 +137,13 @@ test('accounts, reviews, blocks and reports', { skip: !url && 'set TEST_DATABASE
   const queue = (handled = false) => as(MOD, 'select get_reports($1) as answer', [handled]);
 
   await t.test('reports about the same thing come together', async () => {
-    await as(ANA, `select report_user('${BEN}', null, 'spam')`);
+    await as(ANA, `select report_user('${BEN}', 'spam')`);
     const { total, items } = await queue();
     assert.equal(total, 2);
     const [review, profile] = items;
     // Ben deleted the review, so all that is left is the copy.
-    assert.deepEqual([review.is_review, review.review, review.reports[0].body, review.reports[0].reporter], [true, null, 'Hated it', 'cat']);
-    assert.deepEqual([profile.is_review, profile.username, profile.reports.map((r: { reason: string }) => r.reason)], [false, 'ben', ['creepy', 'spam']]);
+    assert.deepEqual([review.kind, review.post, review.reports[0].body, review.reports[0].reporter], ['review', null, 'Hated it', 'cat']);
+    assert.deepEqual([profile.kind, profile.username, profile.reports.map((r: { reason: string }) => r.reason)], ['profile', 'ben', ['creepy', 'spam']]);
     assert.equal((await as(MOD, 'select get_reports(false, 1, 1) as answer')).items[0].id, profile.id);
 
     await as(MOD, 'select dismiss_reports($1)', [[review.reports[0].id]]);
@@ -153,13 +153,13 @@ test('accounts, reviews, blocks and reports', { skip: !url && 'set TEST_DATABASE
   await t.test('taking a review down and putting it back', async () => {
     await as(CAT, `select save_review(1, 2, 'Rude words')`);
     const { id } = (await reviews(BEN)).items[0];
-    await as(BEN, `select report_user('${CAT}', ${id}, 'harassment')`);
+    await as(BEN, `select report_user('${CAT}', 'harassment', reported_review => ${id})`);
     const found = (await queue()).items[1];
-    assert.deepEqual([found.review.body, found.review.title.title, found.person.removed], ['Rude words', 'Dune', 0]);
-    await as(MOD, `select set_review_removed(${id}, true)`);
+    assert.deepEqual([found.post.body, found.post.title.title, found.person.removed], ['Rude words', 'Dune', 0]);
+    await as(MOD, `select set_removed('review', ${id}, true)`);
     assert.deepEqual([(await reviews(BEN)).total, (await reviews(CAT)).mine.is_removed, (await queue()).total], [0, true, 1]);
     assert.equal((await queue(true)).items[0].person.removed, 1);
-    await as(MOD, `select set_review_removed(${id}, false)`);
+    await as(MOD, `select set_removed('review', ${id}, false)`);
     assert.equal((await reviews(BEN)).total, 1);
   });
 
@@ -169,7 +169,7 @@ test('accounts, reviews, blocks and reports', { skip: !url && 'set TEST_DATABASE
     assert.deepEqual([seen.total, seen.rating.count], [0, 0]);
     assert.equal(await as(null, `select get_profile('cat') as answer`), null);
     // Still signed in, but nothing works.
-    for (const sql of ['select save_review(1, 5)', `select save_profile('new_cat')`, `select report_user('${BEN}', null, 'spam')`, 'select delete_account()']) {
+    for (const sql of ['select save_review(1, 5)', `select save_profile('new_cat')`, `select report_user('${BEN}', 'spam')`, 'select delete_account()']) {
       await assert.rejects(as(CAT, sql), { code: '42501' }, sql);
     }
     await as(CAT, 'select delete_review(1)');
@@ -188,11 +188,88 @@ test('accounts, reviews, blocks and reports', { skip: !url && 'set TEST_DATABASE
     await assert.rejects(as(MOD, `select set_banned('${MOD}', true)`), { code: '42501' });
   });
 
+  await t.test('threads and replies', async () => {
+    const thread = (person: string | null, id: number) => as(person, 'select get_thread($1) as answer', [id]);
+    const threads = async (person: string | null, args = '') => (await as(person, `select get_threads(${args}) as answer`)).items.map((x: { subject: string }) => x.subject);
+    const bodies = (seen: { items: { body: string }[] }) => seen.items.map((r) => r.body);
+    const reply = (person: string, id: number, body: string, parent?: number) => as(person, 'select add_reply($1, $2, parent => $3) as answer', [id, body, parent ?? null]).then(Number);
+
+    // Titles that aren't out can be discussed too.
+    const casting = Number(await as(ANA, `select start_thread(2, ' Casting? ', '', true) as answer`));
+    const ending = Number(await as(BEN, `select start_thread(1, 'The ending', 'Well?') as answer`));
+    await denied(null, `select start_thread(1, 'Guest')`);
+    await assert.rejects(as(ANA, `select start_thread(1, '  a  ')`), { code: '23514' });
+    await denied(ANA, `insert into threads (user_id, screen_title_id, subject) values ('${BEN}', 1, 'Not Ben')`);
+    await denied(ANA, 'update threads set is_removed = true');
+    assert.deepEqual(await threads(null), ['The ending', 'Casting?']);
+
+    const first = await reply(CAT, casting, 'First');
+    const second = await reply(BEN, casting, 'Second');
+    const nested = await reply(ANA, casting, 'To first', first);
+    await denied(null, `select add_reply(${casting}, 'Guest')`);
+    await denied(CAT, `select add_reply(${casting}, 'Too deep', parent => ${nested})`);
+    await denied(CAT, `select add_reply(${ending}, 'Wrong thread', parent => ${first})`);
+    await assert.rejects(reply(CAT, casting, ' \n '), { code: '23514' });
+    const seen = await thread(null, casting);
+    assert.deepEqual([seen.total, seen.title.title, bodies(seen)], [3, 'Dune: Part Nine', ['First', 'To first', 'Second']]);
+    assert.deepEqual(bodies(await as(null, `select get_thread(${casting}, 1, 1) as answer`)), ['To first']);
+    // A reply moves its thread to the top.
+    assert.deepEqual(await threads(null), ['Casting?', 'The ending']);
+    assert.deepEqual([await threads(null, 'title_id => 1'), await threads(null, `person => '${ANA}'`)], [['The ending'], ['Casting?']]);
+
+    // Only its writer changes something.
+    for (const sql of [`select edit_reply(${first}, 'Hacked', false)`, `select delete_reply(${first})`, `select edit_thread(${casting}, 'Hacked', '', false)`,
+      `select delete_thread(${casting})`, `update replies set body = 'Hacked'  where id = ${first}`, `delete from threads where id = ${casting}`]) await as(BEN, sql);
+    await as(CAT, `select edit_reply(${first}, 'First!', true)`);
+    const edited = await thread(CAT, casting);
+    assert.deepEqual([edited.subject, edited.is_edited, edited.items[0].body, edited.items[0].is_edited, edited.items[0].is_mine], ['Casting?', false, 'First!', true, true]);
+
+    // Blocking hides them from each other everywhere, and nobody else.
+    await as(BEN, `select block_user('${ANA}')`);
+    assert.deepEqual([await thread(BEN, casting), await threads(ANA), bodies(await thread(ANA, casting)), (await thread(CAT, casting)).total],
+      [null, ['Casting?'], ['First!', 'To first'], 3]);
+    assert.deepEqual((await as(BEN, `select count(*)::int as answer from replies`)), 0);
+    await denied(BEN, `select add_reply(${casting}, 'Still here')`);
+    await as(BEN, `select unblock_user('${ANA}')`);
+
+    // Reports and removals.
+    await as(CAT, `select report_user('${BEN}', 'spam', reported_thread => ${ending})`);
+    await as(ANA, `select report_user('${BEN}', 'hate', reported_reply => ${second})`);
+    await as(ANA, `select report_user('${BEN}', 'hate', reported_reply => ${second})`);
+    await as(ANA, `select report_user('${BEN}', 'hate', reported_reply => ${first})`);
+    const posts = (await queue()).items.filter((c: { kind: string }) => c.kind === 'thread' || c.kind === 'reply');
+    assert.deepEqual(posts.map((c: any) => [c.kind, c.post.subject, c.post.thread_id, c.post.title.title, c.reports[0].body]),
+      [['thread', 'The ending', ending, 'Dune', 'The ending\n\nWell?'], ['reply', 'Casting?', casting, 'Dune: Part Nine', 'Second']]);
+    const open = (await queue()).total;
+    await as(MOD, `select set_removed('reply', ${second}, true)`);
+    await as(MOD, `select set_removed('thread', ${ending}, true)`);
+    assert.equal((await queue()).total, open - 2);
+    assert.deepEqual([bodies(await thread(null, casting)), (await thread(BEN, casting)).items[2].is_removed], [['First!', 'To first'], true]);
+    assert.deepEqual([await thread(null, ending), (await thread(BEN, ending)).is_removed], [null, true]);
+    await denied(BEN, `select add_reply(${ending}, 'Bump')`);
+    await as(BEN, `select delete_thread(${ending})`);
+    await as(MOD, `select set_removed('thread', ${ending}, false)`);
+    assert.equal((await thread(null, ending)).subject, 'The ending');
+
+    // Bans.
+    await as(MOD, `select set_banned('${CAT}', true)`);
+    assert.deepEqual(bodies(await thread(null, casting)), ['To first']);
+    for (const sql of [`select start_thread(1, 'Banned')`, `select add_reply(${casting}, 'Banned')`]) await denied(CAT, sql);
+    await as(MOD, `select set_banned('${CAT}', false)`);
+
+    // Answers outlive what they answered, but a thread takes everything along.
+    await as(CAT, `select delete_reply(${first})`);
+    assert.deepEqual((await thread(null, casting)).items.map((r: any) => [r.body, r.parent_id]), [['To first', first]]);
+    await as(ANA, `select delete_thread(${casting})`);
+    assert.equal((await db.query('select count(*)::int as n from replies')).rows[0].n, 0);
+    assert.equal((await db.query(`select body from reports where kind = 'reply'`)).rows[0].body, 'Second');
+  });
+
   await t.test('deleting an account takes everything with it', async () => {
     await denied(null, 'select delete_account()');
     await as(BEN, 'select delete_account()');
     const { rows } = await db.query(`select (select count(*)::int from auth.users) as users, (select count(*)::int from profiles) as profiles,
       (select count(*)::int from reports where reported_id is null and reported_username = 'ben') as reports`);
-    assert.deepEqual(rows[0], { users: 3, profiles: 3, reports: 3 });
+    assert.deepEqual(rows[0], { users: 3, profiles: 3, reports: 5 });
   });
 });

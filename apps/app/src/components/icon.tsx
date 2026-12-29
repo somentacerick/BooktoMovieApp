@@ -8,6 +8,7 @@ const PATHS = {
   home: 'M3 11 12 4l9 7v9h-6v-6H9v6H3z',
   person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0',
   check: 'M5 13l4 4L19 7',
+  chat: 'M4 5h16v11H9l-5 4z',
   browse: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
 };
 

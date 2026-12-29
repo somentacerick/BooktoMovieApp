@@ -49,7 +49,7 @@ function Cases({ handled, onDone }: { handled: boolean; onDone: (what: string) =
   const { items, state, loadMore } = useMore(data?.items ?? NONE, async (offset, signal) => (await getReports(handled, offset, signal)).items);
   if (failed) return <LoadFailed retry={retry} />;
   if (!data) return <Loading />;
-  if (!items.length) return handled ? <Empty title="Nothing handled yet">Reports you’ve dealt with are kept here.</Empty> : <Empty title="No open reports">When someone reports a review or a profile, it shows up here.</Empty>;
+  if (!items.length) return handled ? <Empty title="Nothing handled yet">Reports you’ve dealt with are kept here.</Empty> : <Empty title="No open reports">When someone reports a post or a profile, it shows up here.</Empty>;
   return (
     <View style={{ gap: 16 }}>
       {items.map((item) => <ReportCard key={item.id} item={item} onDone={onDone} />)}

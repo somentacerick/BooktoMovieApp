@@ -10,6 +10,7 @@ import { RatingBox, ReviewSection, useReviews } from './reviews';
 import { Screen } from './shell';
 import { Empty, LoadFailed, Loading, PageTitle } from './states';
 import { ExternalLink, Heading, T } from './text';
+import { ThreadSection } from './threads';
 import { CardSection } from './titles';
 
 /** The movie page and the show page. They share one address space, so /movie/5 sends you on if 5 is a show. */
@@ -84,6 +85,7 @@ function Details({ title }: { title: TitleDetails }) {
       </View>
 
       <ReviewSection title={title} reviews={reviews} />
+      <ThreadSection title={title} />
 
       {others.length > 0 && (
         <View role="region" aria-label="Also based on" style={{ gap: 12 }}>

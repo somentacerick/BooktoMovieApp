@@ -33,6 +33,16 @@ export function longDate(date: string, withYear = true) {
   });
 }
 
+/** How long ago something was posted. */
+export function ago(time: string) {
+  const minutes = Math.floor((Date.now() - Date.parse(time)) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h ago`;
+  if (minutes < 7 * 24 * 60) return `${Math.floor(minutes / (24 * 60))}d ago`;
+  return `on ${longDate(time.slice(0, 10))}`;
+}
+
 export function runtime(minutes: number) {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
