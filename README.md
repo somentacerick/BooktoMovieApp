@@ -18,7 +18,7 @@ You need Node 22.18 or newer.
 
 The result is `packages/catalog-import/data/catalog.json`.
 
-To put it in a database, run the files in `supabase/migrations` on it, set `DATABASE_URL` in `.env`, and run `npm run import -- load`. Loading again updates the same rows. It never deletes anything, and it keeps links you hid and statuses you set by hand.
+To put it in a database, run the files in `supabase/migrations` on it, set `DATABASE_URL` (or `SUPABASE_PROJECT_REF` and `SUPABASE_ACCESS_TOKEN`) in `.env`, and run `npm run import -- load`. Loading again updates the same rows. It never deletes anything, and it keeps links you hid and statuses you set by hand.
 
 ## How books and titles are matched
 
