@@ -303,6 +303,34 @@ test('accounts, reviews, threads, blocks and reports', { skip: !url && 'set TEST
     assert.deepEqual([await list(null), (await thread(null, sub)).is_subthread, (await thread(null, sub)).total], [['Sub', 'Other'], false, 1]);
   });
 
+  await t.test('posting limits count what was deleted, not edits, and are per person', async () => {
+    await db.query('delete from private.recent_posts');
+    const start = (person: string) => as(person, `select start_thread(1, 'One more') as answer`);
+    const tooMany = (promise: Promise<unknown>) => assert.rejects(promise, { code: 'PT429' });
+    for (let i = 0; i < 5; i++) await as(CAT, `select delete_thread(${await start(CAT)})`);
+    await tooMany(start(CAT));
+    await tooMany(as(CAT, `insert into threads (screen_title_id, subject) values (1, 'Straight to the table')`));
+    const other = await start(ANA);
+
+    // A new hour, but the day's limit still holds.
+    await db.query(`update private.recent_posts set created_at = created_at - interval '2 hours'`);
+    await db.query(`insert into private.recent_posts select '${CAT}', 'threads', now() - interval '3 hours' from generate_series(1, 14)`);
+    const last = await start(CAT);
+    await tooMany(start(CAT));
+    for (let i = 0; i < 6; i++) await as(CAT, `select edit_thread(${last}, 'Edited ${i}', '', false)`);
+    await as(CAT, `select add_reply(${other}, 'Replies have their own limit')`);
+    await db.query(`update private.recent_posts set created_at = created_at - interval '1 day'`);
+    await start(CAT);
+    assert.equal((await db.query(`select 1 from private.recent_posts where user_id = '${CAT}'`)).rowCount, 1);
+
+    // Changing a rating again and again is not posting.
+    await as(CAT, 'select delete_review(1)');
+    for (let i = 0; i < 120; i++) await as(CAT, `select save_review(1, ${(i % 5) + 1})`);
+    assert.equal((await db.query(`select 1 from private.recent_posts where kind = 'reviews'`)).rowCount, 1);
+    await denied(CAT, 'delete from private.recent_posts');
+    await db.query(`delete from threads where subject like 'Edited%' or subject = 'One more'`);
+  });
+
   await t.test('deleting an account takes everything with it', async () => {
     await denied(null, 'select delete_account()');
     await as(BEN, 'select delete_account()');

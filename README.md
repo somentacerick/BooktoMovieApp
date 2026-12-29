@@ -31,6 +31,10 @@ Moderators get a Reports button on their own profile, where they can dismiss rep
 insert into private.moderators select id from auth.users where email = 'them@example.com';
 ```
 
+How much one person may post in an hour and a day is set in `20270103000000_posting_limits.sql`.
+
+The privacy policy (`apps/app/src/app/privacy.tsx`) says what is stored and who gets it, so update it with any change to either. The contact address on it is in `apps/app/src/config.ts`.
+
 Ban people from that page, not under Authentication > Users. Only the page also hides what they posted.
 
 ## Building the catalog

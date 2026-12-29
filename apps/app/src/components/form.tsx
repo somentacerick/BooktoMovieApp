@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { RequestError } from '@/api';
 import { color, font } from '@/theme';
 import { Icon } from './icon';
 import { Screen } from './shell';
@@ -65,6 +66,8 @@ export function Notice({ children }: { children: ReactNode }) {
   return <View role="status" style={{ padding: 16, gap: 6, borderRadius: 12, backgroundColor: color.accentSoft }}>{children}</View>;
 }
 
+const TOO_MUCH = 'You’ve posted a lot in a short time. Take a break and try again later.';
+
 /** Runs something that can fail, one at a time, keeping the message to show if it does. */
 export function useAction(explain: (error: unknown) => string = () => 'That didn’t work. Check your connection and try again.') {
   const [busy, setBusy] = useState(false);
@@ -77,7 +80,7 @@ export function useAction(explain: (error: unknown) => string = () => 'That didn
       await action();
     } catch (error) {
       console.error(error);
-      setProblem(explain(error));
+      setProblem(error instanceof RequestError && error.code === 'PT429' ? TOO_MUCH : explain(error));
     }
     setBusy(false);
   }

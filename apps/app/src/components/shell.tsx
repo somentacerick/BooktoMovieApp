@@ -24,6 +24,7 @@ function useActiveTab() {
   if (/^\/(browse|search|movie|show|book|review|report)(\/|$)/.test(path)) return '/browse';
   if (/^\/(discuss|thread|new-thread)(\/|$)/.test(path)) return '/discuss';
   if (path.startsWith('/user/') && path !== `/user/${me?.username}`) return '/browse';
+  if (/^\/(privacy|rules)$/.test(path)) return null;
   return '/profile';
 }
 
@@ -85,10 +86,16 @@ export function BottomTabs() {
 function Footer() {
   return (
     <View role="contentinfo" style={styles.footer}>
-      <TmdbLogo />
-      <T variant="small" style={{ flex: 1 }}>
-        This product uses the TMDB API but is not endorsed or certified by TMDB. Movie and TV details and posters come from TMDB. Book details and covers come from Wikidata and Open Library.
-      </T>
+      <View style={{ flexDirection: 'row', gap: 20 }}>
+        <Link href="/rules" style={{ paddingVertical: 4 }}><T variant="small" style={{ color: color.accent }}>Community rules</T></Link>
+        <Link href="/privacy" style={{ paddingVertical: 4 }}><T variant="small" style={{ color: color.accent }}>Privacy policy</T></Link>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <TmdbLogo />
+        <T variant="small" style={{ flex: 1 }}>
+          This product uses the TMDB API but is not endorsed or certified by TMDB. Movie and TV details and posters come from TMDB. Book details and covers come from Wikidata and Open Library.
+        </T>
+      </View>
     </View>
   );
 }
@@ -115,5 +122,5 @@ const styles = StyleSheet.create({
   brand: { fontFamily: 'Inter_700Bold', fontSize: 18 },
   tabs: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: color.line, backgroundColor: color.paper },
   tab: { flex: 1, height: 58, alignItems: 'center', justifyContent: 'center', gap: 3 },
-  footer: { flexDirection: 'row', alignItems: 'center', gap: 14, borderTopWidth: 1, borderTopColor: color.line, paddingTop: 16 },
+  footer: { gap: 12, borderTopWidth: 1, borderTopColor: color.line, paddingTop: 16 },
 });
