@@ -18,7 +18,7 @@ The app's name is a placeholder, set in `apps/app/src/config.ts` and `apps/app/a
 
 ## Accounts, reviews and discussions
 
-Supabase Auth handles sign-up, sign-in and passwords. Profiles, reviews, blocks and reports are in `supabase/migrations/20261230000000_accounts_reviews.sql`, along with the rules for who may see and change what. Threads and replies are in `20270101000000_threads.sql`, with the same rules.
+Supabase Auth handles sign-up, sign-in and passwords. Profiles, reviews, blocks and reports are in `supabase/migrations/20261230000000_accounts_reviews.sql`, along with the rules for who may see and change what. Threads and replies are in `20270101000000_threads.sql`, with the same rules, and subthreads in `20270102000000_subthreads.sql`.
 
 In the Supabase dashboard, under Authentication:
 

@@ -8,7 +8,7 @@ import { PostText, ReportLink } from '@/components/reviews';
 import { Screen } from '@/components/shell';
 import { Empty, LoadFailed, Loading, PageTitle } from '@/components/states';
 import { Heading, T } from '@/components/text';
-import { About, PostForm } from '@/components/threads';
+import { About, PostForm, Subthreads, threadHref } from '@/components/threads';
 import { ago, count, titleHref } from '@/format';
 import { useNeedsAccount, useSession } from '@/session';
 import { color, useLayout } from '@/theme';
@@ -19,7 +19,7 @@ export default function ThreadPage() {
   const { user } = useSession();
   const page = useLoad(user === undefined ? null : `thread:${number}:${user?.id}`, async (signal) => (number ? getThread(number, 0, signal) : null));
   // Others may have replied since it was last open.
-  useEffect(() => refresh(`thread:${number}:`), [number]);
+  useEffect(() => refresh(`thread:${number}:`, `threads:undefined:undefined:${number}:`), [number]);
   return (
     <Screen aside={page.data && <AdSlot height={250} />}>
       {page.failed ? <LoadFailed retry={page.retry} />
@@ -76,7 +76,7 @@ function Conversation({ thread }: { thread: Thread }) {
               refresh('threads:', `thread:${thread.id}:`);
               setEditing(false);
             }} />
-          <ConfirmButton label="Delete" question="This deletes the thread and every reply in it, for everyone." confirm="Delete thread" disabled={busy}
+          <ConfirmButton label="Delete" question="This deletes the thread and every reply in it, for everyone. Subthreads stay, as threads of their own." confirm="Delete thread" disabled={busy}
             onConfirm={() => run(async () => {
               await deleteThread(thread.id);
               refresh('threads:');
@@ -88,6 +88,11 @@ function Conversation({ thread }: { thread: Thread }) {
         </View>
       ) : (
         <View style={{ gap: 10 }}>
+          {thread.main && (
+            <Link href={threadHref(thread.main.id)} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
+              <T variant="small">Subthread of <T variant="small" style={{ color: color.accent }}>{thread.main.subject}</T></T>
+            </Link>
+          )}
           <Link href={titleHref(thread.title)} style={{ alignSelf: 'flex-start' }}><About title={thread.title} /></Link>
           <Heading level={1}>{thread.subject}</Heading>
           <Byline post={thread} action={!thread.is_mine && <ReportLink person={thread.user_id} name={thread.username} post={{ kind: 'thread', id: thread.id }} />} />
@@ -98,6 +103,8 @@ function Conversation({ thread }: { thread: Thread }) {
       )}
 
       {!sidebar && <AdSlot height={wide ? 90 : 64} />}
+
+      {!thread.is_subthread && <Subthreads main={thread.id} titleId={thread.title.id} canOpen={!thread.is_removed} />}
 
       <View role="region" aria-label="Replies">
         <Heading style={{ marginBottom: 8 }}>{total ? count(total, 'reply', 'replies') : 'No replies yet'}</Heading>

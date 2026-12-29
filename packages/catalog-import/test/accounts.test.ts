@@ -265,6 +265,44 @@ test('accounts, reviews, threads, blocks and reports', { skip: !url && 'set TEST
     assert.equal((await db.query(`select body from reports where kind = 'reply'`)).rows[0].body, 'Second');
   });
 
+  await t.test('subthreads', async () => {
+    const start = (person: string, subject: string, main?: number, title = 1) => as(person, 'select start_thread($1, $2, main => $3) as answer', [title, subject, main ?? null]).then(Number);
+    const list = async (person: string | null, args = '') => (await as(person, `select get_threads(${args}) as answer`)).items.map((x: { subject: string }) => x.subject);
+    const thread = (person: string | null, id: number) => as(person, 'select get_thread($1) as answer', [id]);
+    await db.query('delete from threads');
+
+    const main = await start(ANA, 'Main');
+    const other = await start(BEN, 'Other');
+    const sub = await start(CAT, 'Sub', main);
+    // It moves the main thread up, and is listed there and on its writer's profile only.
+    assert.deepEqual([await list(null), await list(null, `main => ${main}`), await list(null, `person => '${CAT}'`), await list(null, 'title_id => 1')],
+      [['Main', 'Other'], ['Sub'], ['Sub'], ['Main', 'Other']]);
+    assert.equal((await as(null, 'select get_threads() as answer')).items[0].subthreads, 1);
+    assert.deepEqual([(await thread(null, sub)).main, (await thread(null, sub)).is_subthread, (await thread(null, main)).main], [{ id: main, subject: 'Main' }, true, null]);
+    await as(ANA, `select add_reply(${other}, 'Bump')`);
+    assert.deepEqual(await list(null), ['Other', 'Main']);
+    await as(BEN, `select add_reply(${sub}, 'Bump')`);
+    assert.deepEqual(await list(null), ['Main', 'Other']);
+
+    await assert.rejects(start(BEN, 'Too deep', sub), { code: '42501' });
+    await assert.rejects(start(BEN, 'Other movie', main, 2), { code: '42501' });
+    await denied(null, `select start_thread(1, 'Guest', main => ${main})`);
+    await denied(CAT, `update threads set parent_id = null where id = ${sub}`);
+
+    // Whoever can't see the main thread still finds the subthread, and can't open more.
+    await as(ANA, `select block_user('${BEN}')`);
+    assert.deepEqual([await list(BEN), (await thread(BEN, sub)).main], [['Sub', 'Other'], null]);
+    await assert.rejects(start(BEN, 'Blocked', main), { code: '42501' });
+    await as(ANA, `select unblock_user('${BEN}')`);
+    await as(MOD, `select set_removed('thread', ${main}, true)`);
+    assert.deepEqual(await list(null), ['Sub', 'Other']);
+    await assert.rejects(start(ANA, 'Removed', main), { code: '42501' });
+    await as(MOD, `select set_removed('thread', ${main}, false)`);
+
+    await as(ANA, `select delete_thread(${main})`);
+    assert.deepEqual([await list(null), (await thread(null, sub)).is_subthread, (await thread(null, sub)).total], [['Sub', 'Other'], false, 1]);
+  });
+
   await t.test('deleting an account takes everything with it', async () => {
     await denied(null, 'select delete_account()');
     await as(BEN, 'select delete_account()');

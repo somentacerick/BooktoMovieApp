@@ -11,11 +11,11 @@ import { LoadFailed, Loading } from './states';
 import { Heading, T } from './text';
 
 type Threads = { total: number; items: ThreadRow[] };
-export type ThreadFilter = { titleId?: number; person?: string };
+export type ThreadFilter = { titleId?: number; person?: string; main?: number };
 
-export function useThreads({ titleId, person }: ThreadFilter = {}): Loaded<Threads> {
+export function useThreads({ titleId, person, main }: ThreadFilter = {}): Loaded<Threads> {
   const { user } = useSession();
-  return useLoad(user === undefined ? null : `threads:${titleId}:${person}:${user?.id}`, (signal) => getThreads({ titleId, person }, 0, signal));
+  return useLoad(user === undefined ? null : `threads:${titleId}:${person}:${main}:${user?.id}`, (signal) => getThreads({ titleId, person, main }, 0, signal));
 }
 
 export const threadHref = (id: number) => ({ pathname: '/thread/[id]', params: { id: String(id) } }) as const;
@@ -37,10 +37,10 @@ export function ThreadList({ first, filter = {}, ad }: { first: Threads; filter?
             <Pressable style={{ paddingVertical: 12, gap: 5, borderTopWidth: 1, borderTopColor: color.line }}>
               <T variant="strong" style={{ fontSize: 15, lineHeight: 21 }}>{thread.subject}</T>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-                {!filter.titleId && <About title={thread.title} />}
+                {!filter.titleId && !filter.main && <About title={thread.title} />}
                 {thread.has_spoilers && <Badge>Spoilers</Badge>}
                 {thread.is_removed && <Badge>Removed</Badge>}
-                <T variant="small">{[!filter.person && `by ${thread.username}`, count(thread.replies, 'reply', 'replies'), `active ${ago(thread.active_at)}`].filter(Boolean).join(' · ')}</T>
+                <T variant="small">{[!filter.person && `by ${thread.username}`, count(thread.replies, 'reply', 'replies'), thread.subthreads > 0 && count(thread.subthreads, 'subthread'), `active ${ago(thread.active_at)}`].filter(Boolean).join(' · ')}</T>
               </View>
             </Pressable>
           </Link>
@@ -67,6 +67,27 @@ export function ThreadSection({ title }: { title: TitleDetails }) {
           {data.total > 0 ? <ThreadList first={data} filter={{ titleId: title.id }} />
             : <T style={{ color: color.muted }}>Nobody has started one yet. Ask a question or share a theory.</T>}
         </>
+      )}
+    </View>
+  );
+}
+
+/** The subthreads of a thread, and the way to open another. */
+export function Subthreads({ main, titleId, canOpen }: { main: number; titleId: number; canOpen: boolean }) {
+  const needsAccount = useNeedsAccount();
+  const { data, failed, retry } = useThreads({ main });
+  if (failed) return <LoadFailed retry={retry} />;
+  if (!data || (!data.total && !canOpen)) return null;
+  const open = () => needsAccount() && router.push({ pathname: '/new-thread', params: { title: String(titleId), main: String(main) } });
+  return (
+    <View role="region" aria-label="Subthreads" style={{ gap: 10 }}>
+      {data.total > 0 && <Heading>{count(data.total, 'subthread')}</Heading>}
+      {data.total > 0 && <ThreadList first={data} filter={{ main }} />}
+      {canOpen && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+          <Button label="Open a subthread" onPress={open} />
+          <T variant="small">For a more specific topic</T>
+        </View>
       )}
     </View>
   );
