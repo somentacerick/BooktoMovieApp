@@ -1,0 +1,17 @@
+{
+  "name": "book-to-movie-app",
+  "private": true,
+  "type": "module",
+  "workspaces": ["apps/*", "packages/*"],
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "import": "npm run import --workspace catalog-import --",
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "tsc --noEmit -p packages/catalog-import"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.0.0",
+    "typescript": "^5.9.0"
+  }
+}

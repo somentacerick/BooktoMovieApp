@@ -1,0 +1,10 @@
+{
+  "name": "catalog-import",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "import": "node --env-file-if-exists=../../.env src/cli.ts",
+    "test": "node --test"
+  },
+  "dependencies": { "pg": "^8.13.0" }
+}

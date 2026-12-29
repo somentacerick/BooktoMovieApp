@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.*
+!.env.example
+# Downloaded data and import results. TMDB's terms do not allow republishing them.
+packages/catalog-import/data/
+.DS_Store
+.expo/
+dist/
