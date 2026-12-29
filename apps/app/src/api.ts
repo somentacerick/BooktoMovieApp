@@ -100,10 +100,14 @@ export interface TitleReviews {
 export interface Me {
   username: string;
   bio: string;
+  /** May open the reports page. The database checks again on every action. */
+  is_moderator: boolean;
 }
 
-export interface Profile extends Me {
+export interface Profile {
   id: string;
+  username: string;
+  bio: string;
   created_at: string;
   is_me: boolean;
   /** Blocked by the visitor. */
@@ -111,6 +115,22 @@ export interface Profile extends Me {
   total: number;
   written: number;
   items: (OwnReview & { title: TitleCard })[];
+}
+
+export type ReportReason = 'personal_info' | 'harassment' | 'creepy' | 'spam' | 'hate' | 'spoiler' | 'other';
+
+/** One review or profile that was reported, by one or more people. */
+export interface ReportCase {
+  id: number;
+  is_review: boolean;
+  username: string;
+  handled_at: string | null;
+  /** Null once they deleted their account. */
+  person: { id: string; bio: string; created_at: string; is_banned: boolean; is_moderator: boolean; removed: number } | null;
+  /** As it is now. Null for a report about a profile, or once its writer deleted it. */
+  review: (OwnReview & { title: { id: number; media_type: MediaType; title: string } }) | null;
+  /** Each with a copy of what it was about at the time. */
+  reports: { id: number; reason: ReportReason; details: string; created_at: string; reporter: string | null; username: string; bio: string; body: string | null }[];
 }
 
 /** A request the database turned down. `code` is Postgres's, such as 23505 for a name that is taken. */
@@ -153,7 +173,7 @@ export const getTitle = (id: number, signal?: AbortSignal) => call<TitleDetails 
 export const getBook = (id: number, signal?: AbortSignal) => call<BookDetails | null>('get_book', { wanted_id: id }, signal);
 
 export const getMe = (signal?: AbortSignal) => callAsMe<Me | null>('get_me', {}, signal);
-export const saveProfile = (me: Me) => callAsMe<void>('save_profile', { new_username: me.username, new_bio: me.bio });
+export const saveProfile = (me: Pick<Me, 'username' | 'bio'>) => callAsMe<void>('save_profile', { new_username: me.username, new_bio: me.bio });
 export const deleteAccount = () => callAsMe<void>('delete_account');
 export const getReviews = (titleId: number, offset = 0, signal?: AbortSignal) =>
   callAsMe<TitleReviews>('get_reviews', { title_id: titleId, page_offset: offset }, signal);
@@ -168,6 +188,14 @@ export const blockUser = (id: string) => callAsMe<void>('block_user', { person: 
 export const unblockUser = (id: string) => callAsMe<void>('unblock_user', { person: id });
 export const reportUser = (id: string, reviewId: number | null, reason: string, details: string) =>
   callAsMe<void>('report_user', { person: id, reported_review: reviewId, why: reason, more: details });
+
+// For moderators only.
+export const getReports = (handled: boolean, offset = 0, signal?: AbortSignal) =>
+  callAsMe<{ total: number; items: ReportCase[] }>('get_reports', { handled, page_offset: offset }, signal);
+export const dismissReports = (ids: number[]) => callAsMe<void>('dismiss_reports', { report_ids: ids });
+export const setReviewRemoved = (id: number, removed: boolean) => callAsMe<void>('set_review_removed', { review: id, removed });
+export const setBanned = (id: string, banned: boolean) => callAsMe<void>('set_banned', { person: id, banned });
+export const getBanned = (signal?: AbortSignal) => callAsMe<{ id: string; username: string; banned_at: string }[]>('get_banned', {}, signal);
 
 export type Loaded<T> = { data?: T; failed: boolean; retry: () => void };
 

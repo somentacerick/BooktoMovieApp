@@ -1,6 +1,6 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { blockUser, reportUser } from '@/api';
+import { blockUser, reportUser, type ReportReason } from '@/api';
 import { Button } from '@/components/controls';
 import { Checkbox, Field, FormScreen, Notice, Problem, Radios, useAction } from '@/components/form';
 import { refreshReviews } from '@/components/reviews';
@@ -17,14 +17,14 @@ const REASONS = [
   ['hate', 'Hate speech'],
   ['spoiler', 'Unmarked spoiler'],
   ['other', 'Something else'],
-] as const;
+] as const satisfies readonly (readonly [ReportReason, string])[];
 
 /** Reports a person, or one of their reviews. */
 export default function Report() {
   const { person, name, review } = useLocalSearchParams<{ person?: string; name?: string; review?: string }>();
   const { user, me } = useSession();
   const { busy, problem, setProblem, run } = useAction();
-  const [reason, setReason] = useState<(typeof REASONS)[number][0]>();
+  const [reason, setReason] = useState<ReportReason>();
   const [details, setDetails] = useState('');
   const [block, setBlock] = useState(true);
   const [sent, setSent] = useState(false);

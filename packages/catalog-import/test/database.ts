@@ -9,7 +9,7 @@ const SUPABASE = `
     if not exists (select from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
   end $$;
   create schema auth;
-  create table auth.users (id uuid primary key);
+  create table auth.users (id uuid primary key, banned_until timestamptz);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
   grant usage on schema auth, public to anon, authenticated;`;
 

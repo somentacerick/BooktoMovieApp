@@ -47,7 +47,7 @@ function Blocked({ userId }: { userId: string }) {
       <Heading>Blocked people</Heading>
       {data.map(({ id, username }) => (
         <View key={id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <T>{username ?? 'Someone who also blocked you'}</T>
+          <T>{username ?? 'Someone whose profile is hidden'}</T>
           <Button label="Unblock" disabled={busy} onPress={() => run(async () => { await unblockUser(id); refreshReviews(); })} />
         </View>
       ))}
